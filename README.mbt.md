@@ -59,8 +59,9 @@ Both return a new config and leave the original unchanged.
 
 ### Ignore a rule on one line
 
-Put `// mbtlint-ignore-next-line <rule-id> -- <reason>` immediately before the line to ignore, or append `// mbtlint-ignore-line <rule-id> -- <reason>` to that line.
-Use one exact rule ID and a nonempty reason in an ordinary `//` comment.
+Put `// mbtlint-ignore-next-line <rule-id>` immediately before the line to ignore, or append `// mbtlint-ignore-line <rule-id>` to that line.
+Use one exact rule ID in an ordinary `//` comment.
+Add ` -- <reason>` to explain why the exception is necessary.
 For a documented declaration, put the next-line comment after the `///` documentation and directly before the declaration.
 The next-line form stays on the intended declaration if the formatter wraps its signature.
 

@@ -9,12 +9,14 @@ fn line_ignore(comment : StringView, line : Int32) -> (Int32, String)? {
     "mbtlint-ignore-line" => line
     _ => return None
   }
-  guard rest.split_once(" -- ") is Some((id, reason)) else { return None }
-  let id = id.trim()
+  let id = match rest.split_once(" -- ") {
+    Some((id, reason)) if !reason.is_blank() => id.trim()
+    Some(_) => return None
+    None => rest.trim()
+  }
   guard !id.is_empty() &&
     id != "*" &&
     !id.iter().any(c => c.is_whitespace()) &&
-    !reason.is_blank() &&
     !text.contains("\u{2028}") &&
     !text.contains("\u{2029}") else {
     return None

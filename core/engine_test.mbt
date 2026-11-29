@@ -133,7 +133,7 @@ test "only complete directives in ordinary line comments suppress reports" {
     source=source.replace(old="<blank>", new=""),
   )
   assert_eq(findings.map(d => d.loc.start.lnum), [
-    2, 2, 5, 5, 7, 7, 9, 9, 11, 11, 13, 13, 15, 15, 17, 17,
+    2, 2, 5, 5, 7, 7, 11, 11, 13, 13, 15, 15, 17, 17,
   ])
   assert_true(findings.all(d => d.rule_id == Some("project/one")))
 }
