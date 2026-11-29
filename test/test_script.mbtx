@@ -129,7 +129,7 @@ async fn Fixture::run(
 ) -> (Int, &@io.Data, &@io.Data) {
   @process.collect_output(
     "moon",
-    ["run", "lint.mbtx", "--", ..args],
+    if args.is_empty() { ["run", "lint.mbtx"] } else { ["run", "lint.mbtx", "--", ..args] },
     cwd=self.project,
     extra_env={ "MOON_HOME": self.home, "XDG_CACHE_HOME": cache_home },
   )
@@ -270,6 +270,40 @@ async fn malformed_inputs_are_never_rewritten(fixture : Fixture) -> Unit {
   }
 }
 
+async fn project_targets_follow_moon_check(fixture : Fixture) -> Unit {
+  let root = fixture.project
+  @fs.write_file("\{root}/moon.work", "members = [\"./one\", \"./two\"]\n")
+  for name in ["one", "two", "unlisted"] {
+    let target = if name == "two" { "native" } else { "wasm" }
+    @fs.mkdir("\{root}/\{name}")
+    @fs.write_file("\{root}/\{name}/moon.mod", "name = \"test/\{name}\"\npreferred_target = \"\{target}\"\n")
+    @fs.write_file("\{root}/\{name}/moon.pkg", "options(targets: { \"excluded.mbt\": [\"js\"] })\n")
+  }
+  let violation = "fn bad() -> Unit { panic() }\n"
+  for path in ["one/source file.mbt", "one/spec_test.mbt", "one/spec_wbtest.mbt", "two/member.mbt", "one/excluded.mbt", "unlisted/extra.mbt", "outside.mbtx"] {
+    @fs.write_file("\{root}/\{path}", violation)
+  }
+  @fs.mkdir("\{root}/one/no-package")
+  @fs.write_file("\{root}/one/no-package/stray.mbt", violation)
+  @fs.write_file(
+    "\{root}/one/examples.mbt.md",
+    "# Examples\n\n```mbt nocheck\n\{violation}```\n\n~~~moonbit check\n\{violation}~~~\n",
+  )
+  @fs.write_file("\{root}/two/simple.mbtp", "pub fn proof_id(x : Int) -> Int { x }\n")
+  @fs.write_file("\{root}/two/predicates.mbtp", "predicate positive(x : Int) { x > 0 }\n")
+  let findings = fixture.lint([], expected=1)
+  for path in ["one/source file.mbt", "one/spec_test.mbt", "one/spec_wbtest.mbt", "two/member.mbt"] {
+    assert_true(findings.contains("\{path}:1:"))
+  }
+  assert_true(findings.contains("one/examples.mbt.md:8:"))
+  assert_true(findings.contains("two/simple.mbtp:1:8: error [require-public-docs]"))
+  assert_true(findings.contains("warning [parse] Cannot lint proof syntax with this parser"))
+  for ignored in ["examples.mbt.md:4:", "excluded.mbt:", "extra.mbt:", "outside.mbtx:", "stray.mbt:"] {
+    assert_false(findings.contains(ignored))
+  }
+  @test.assert_eq(findings.split("[no-panic]").to_array().length(), 6)
+}
+
 async fn accept(fixture : Fixture) -> Unit {
   admiral_interface(fixture)
   preset_reports_all_builtin_rules(fixture)
@@ -277,7 +311,8 @@ async fn accept(fixture : Fixture) -> Unit {
   fix_preserves_unicode_and_line_endings(fixture)
   formatted_line_ignores_keep_documentation_and_skip_fixes(fixture)
   malformed_inputs_are_never_rewritten(fixture)
-  println("6 CLI acceptance cases passed")
+  project_targets_follow_moon_check(fixture)
+  println("7 CLI acceptance cases passed")
 }
 
 async fn copy_benchmark_sources(fixture : Fixture) -> (Array[String], Int64) {

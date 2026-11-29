@@ -4,8 +4,9 @@
 
 | Path | Purpose |
 | --- | --- |
-| `moon.mod` | Module metadata for the three importable packages |
+| `moon.mod` | Module metadata |
 | `core/` | Config, listener and rule types, parser traversal, fixes, cache, and the Admiral adapter |
+| `moon/` | Source selection for the local packages that `moon check` checks |
 | `rule/` | Built-in rule constructors, one file per rule ID |
 | `preset/` | The single built-in preset, which enables every built-in rule |
 | `lint.mbtx` | Example consumer configuration and standalone entry point, not an installed executable |
@@ -38,7 +39,7 @@ Build a temporary registry with the current checkout and its resolved dependenci
 ```bash
 script_home=$(moon run --target native test/test_script.mbtx -- prepare-home)
 MOON_HOME="$script_home" moon run lint.mbtx -- --help
-git ls-files -z -- '*.mbt' '*.mbtx' | xargs -0 env MOON_HOME="$script_home" moon run lint.mbtx --
+MOON_HOME="$script_home" moon run lint.mbtx
 ```
 
 This does not publish a package or modify the regular Moon home.
@@ -49,6 +50,7 @@ Run `moon run --target native test/test_script.mbtx -- measure-cache` for local 
 ## Package boundaries
 
 Keep imports in this direction: `preset` depends on `rule` and `core`, and `rule` depends on `core`.
+Keep the `moon` adapter independent of the core engine.
 Do not add a root package that re-exports these packages.
 Keep `core` lint and fix operations in memory without filesystem or process access.
 Put argument handling and optional cache I/O at the Admiral boundary inside `core`.

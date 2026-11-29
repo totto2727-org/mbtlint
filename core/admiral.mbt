@@ -6,20 +6,23 @@ pub(all) suberror LintFailed {
 
 ///|
 /// Return an Admiral app, not a new command-line runner.
+/// `discover` supplies the project files when no paths are given.
 /// Override the default user cache directory with `cache_dir`.
+// mbtlint-ignore-next-line prefer-labelled-parameters -- Keep the existing positional Config argument.
 pub fn engine(
   config : Config,
   emit~ : (Diagnostic) -> Unit = d => println(d),
   cache_dir? : String,
+  discover? : async () -> Array[String],
 ) -> @admiral.CliApp {
   let files = @admiral.position_strings(
     "files",
-    required=true,
-    description="MoonBit source files (.mbt or .mbtx)",
+    required=discover is None,
+    description="MoonBit source paths (defaults to the project when configured)",
   )
   let fix = @admiral.bool(
     "fix",
-    description="Apply one pass of non-overlapping fixes to the named files",
+    description="Apply one pass of non-overlapping fixes",
   )
   let no_cache = @admiral.bool(
     "no-cache",
@@ -31,15 +34,23 @@ pub fn engine(
     options=[fix, no_cache],
     positionals=[files],
     run=Some(ctx => {
+      let selected = ctx.get_strings(files)
+      let paths = match (selected, discover) {
+        ([], Some(discover)) => discover()
+        _ => selected.iter().to_array()
+      }
       let write = ctx.get_bool(fix)
       let cache = if write || ctx.get_bool(no_cache) {
         None
       } else {
         LintCache::open(config, cache_dir)
       }
-      let errors = for path in ctx.get_strings_required(files).all; total = 0 {
-        guard path.has_suffix(".mbt") || path.has_suffix(".mbtx") else {
-          fail("Expected a .mbt or .mbtx source file: \{path}")
+      let errors = for path in paths; total = 0 {
+        guard path.has_suffix(".mbt") ||
+          path.has_suffix(".mbtx") ||
+          path.has_suffix(".mbtp") ||
+          path.has_suffix(".mbt.md") else {
+          fail("Expected a .mbt, .mbtx, .mbtp, or .mbt.md source file: \{path}")
         }
         let bytes = @fs.read_file_to_bytes(path) catch {
           IOError(reason) => fail("Cannot read \{path}: \{reason}")

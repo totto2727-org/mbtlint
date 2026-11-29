@@ -6,15 +6,17 @@ It runs through Moon and does not install a separate executable.
 ## Usage
 
 Use the [example `lint.mbtx`](lint.mbtx) as your starting point.
-To see the arguments and options, run:
+Run this command from the project root:
 
 ```console
-$ moon run lint.mbtx -- --help
+$ moon run lint.mbtx
 ```
 
-Use `moon run lint.mbtx -- src/main.mbt` to lint a file in your project.
-Replace `src/main.mbt` with the paths to your `.mbt` or `.mbtx` files.
-Add `--fix` to apply one pass of available fixes or `--no-cache` to lint without reading or writing the cache.
+The script lints the local package sources and tests that `moon check` selects, including executable blocks in `.mbt.md` files.
+The script does not lint dependencies or standalone scripts in project mode.
+For proof syntax that the parser does not support, the script reports a warning. Moon still checks the proof file.
+Run `moon run lint.mbtx -- --fix` to apply available fixes, or `moon run lint.mbtx -- --no-cache` to run without the cache.
+The script does not change Markdown files.
 
 ## Key features
 
@@ -44,6 +46,7 @@ To try an unreleased checkout, follow the [local script instructions](./AGENTS.m
 | Package | What it provides |
 | --- | --- |
 | [`totto2727/mbtlint/core`](core/) | Configuration, diagnostics, rule authoring, and the Admiral adapter |
+| [`totto2727/mbtlint/moon`](moon/) | Project source selection for `moon check` |
 | [`totto2727/mbtlint/rule`](rule/) | One constructor per built-in rule, such as `@rule.no_mut()` |
 | [`totto2727/mbtlint/preset`](preset/) | The single built-in preset, `@preset.recommended()`, with every rule enabled |
 
@@ -89,7 +92,8 @@ No directive can suppress parser errors, and wildcards, ranges, and file-wide ig
 ### Run the linter
 
 `@core.engine(config)` returns an Admiral `CliApp`.
-Call `app.run()` to use the process arguments or pass `argv=Some(["src/main.mbt"])` explicitly.
+Set `discover=@moon.check_sources` to use Moon's source selection when there are no path arguments.
+Call `app.run()` to use the process arguments.
 The [example script](lint.mbtx) prints diagnostics and exits with `0` for clean or warning-only input, `1` for lint errors, and `2` for invalid invocations or I/O errors.
 
 Use `config.lint(path~, source~)` for diagnostics without filesystem access.

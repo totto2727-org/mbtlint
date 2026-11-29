@@ -9,7 +9,7 @@ import {
 }
 
 // Values
-pub fn engine(Config, emit? : (Diagnostic) -> Unit, cache_dir? : String) -> @admiral.CliApp
+pub fn engine(Config, emit? : (Diagnostic) -> Unit, cache_dir? : String, discover? : async () -> Array[String]) -> @admiral.CliApp
 
 // Errors
 pub(all) suberror LintFailed {

@@ -19,6 +19,20 @@ pub fn Config::lint(
   path~ : String,
   source~ : String,
 ) -> Array[Diagnostic] {
+  if path.has_suffix(".mbt.md") {
+    return self
+      .lint_program(path~, source=checked_markdown_source(source))
+      .map(d => { ..d, fix: None, })
+  }
+  self.lint_program(path~, source~)
+}
+
+///|
+fn Config::lint_program(
+  self : Config,
+  path~ : String,
+  source~ : String,
+) -> Array[Diagnostic] {
   let (program, errors) = if path.has_suffix(".mbtx") {
     let (script, errors) = @parser.parse_mbtx_string(source, name=path)
     (script.body, errors)
@@ -26,6 +40,18 @@ pub fn Config::lint(
     @parser.parse_string(source, name=path)
   }
   if !errors.is_empty() {
+    if path.has_suffix(".mbtp") {
+      return [
+        {
+          path,
+          rule_id: None,
+          severity: Warning,
+          loc: errors[0].loc,
+          message: "Cannot lint proof syntax with this parser: \{errors[0].msg}",
+          fix: None,
+        },
+      ]
+    }
     return errors.map(e => {
       path,
       rule_id: None,
