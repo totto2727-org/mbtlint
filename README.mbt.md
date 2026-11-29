@@ -55,6 +55,10 @@ The other rules report errors.
 
 Use `config.without_rule("no-mut")` to remove a rule or `config.with_rule(@rule.no_mut(), severity=Warning)` to change its severity.
 Both return a new config and leave the original unchanged.
+For a narrow exception, use `rule.filter_reports(keep, revision="1")` and register the resulting rule with `with_rule`.
+The predicate receives the file context and the reported source location.
+It filters both diagnostics and their fixes without changing the rule ID.
+Change the filter revision when its behavior changes so the engine does not reuse stale diagnostics.
 `@core.Config()` builds an empty configuration for callers who need to assemble one themselves.
 
 | Rule | When a project may need an exception |
