@@ -72,6 +72,7 @@ fn collection_fold(expr : @syntax.Expr) -> @basic.Location? {
 }
 
 ///|
+/// Suggest `fold` for loops that return a single accumulator.
 pub fn prefer_collection_fold() -> @core.Rule {
   builtin_rule("prefer-collection-fold", ctx => {
     @core.Listener(on_expr=expr => {

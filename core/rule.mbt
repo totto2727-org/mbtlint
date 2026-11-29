@@ -1,4 +1,5 @@
 ///|
+/// Determines whether a finding fails the CLI check.
 #derive(Eq)
 pub(all) enum Severity {
   Warning
@@ -6,6 +7,7 @@ pub(all) enum Severity {
 }
 
 ///|
+/// A lint or parse finding and its optional replacement edit.
 pub struct Diagnostic {
   path : String
   rule_id : String?
@@ -41,19 +43,22 @@ pub struct Context {
 ///|
 /// Return the original text at an official parser location in this file.
 pub fn Context::text(self : Context, loc : @basic.Location) -> String? {
-  guard self.offsets.range(self.path, loc) is Some((start, end)) else {
+  guard self.offsets.range(path=self.path, source=self.source, loc~)
+    is Some((start, end)) else {
     return None
   }
   Some(self.source[start:end].to_owned())
 }
 
 ///|
+/// Callbacks that run for each declaration and expression in a file.
 pub struct Listener {
   on_decl : ((@syntax.Impl) -> Unit)?
   on_expr : ((@syntax.Expr) -> Unit)?
 }
 
 ///|
+/// Create a listener with either callback or both.
 pub fn Listener::Listener(
   on_decl? : (@syntax.Impl) -> Unit,
   on_expr? : (@syntax.Expr) -> Unit,
@@ -62,6 +67,7 @@ pub fn Listener::Listener(
 }
 
 ///|
+/// A named lint rule that creates a fresh listener for each parsed file.
 pub struct Rule {
   id : String
   revision : String?
@@ -69,6 +75,7 @@ pub struct Rule {
 }
 
 ///|
+/// Set a revision if the rule has deterministic results that can be cached.
 pub fn Rule::Rule(
   id : String,
   create : (Context) -> Listener,
@@ -78,6 +85,7 @@ pub fn Rule::Rule(
 }
 
 ///|
+/// An ordered set of enabled rules and their severities.
 pub struct Config {
   priv rules : Array[(Rule, Severity)]
 }
@@ -101,6 +109,7 @@ pub fn Config::with_rule(
 }
 
 ///|
+/// Return a new configuration without the specified rule ID.
 pub fn Config::without_rule(self : Config, id : String) -> Config {
   { rules: self.rules.filter(entry => entry.0.id != id), }
 }

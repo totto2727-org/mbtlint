@@ -118,10 +118,10 @@ fn timing_fields(stderr : String) -> String raise {
 }
 
 async fn measure(
-  exe : String,
-  args : Array[String],
-  results : String,
-  samples : @fs.File,
+  exe~ : String,
+  args~ : Array[String],
+  results~ : String,
+  samples~ : @fs.File,
   cohort~ : String,
   trial~ : Int,
   side~ : String,
@@ -153,10 +153,10 @@ fn drop_summary(out : Bytes) -> Bytes raise {
 }
 
 async fn compare(
-  baseline : String,
-  candidate : String,
-  results : String,
-  settings : Settings,
+  baseline~ : String,
+  candidate~ : String,
+  results~ : String,
+  settings~ : Settings,
 ) -> Unit {
   let base_exe = build_side(baseline, "\{results}/base-project")
   let cand_exe = build_side(candidate, "\{results}/candidate-project")
@@ -169,7 +169,7 @@ async fn compare(
   guard rules == list_rules(cand_exe, results, "candidate") else {
     fail("Baseline and candidate list different builtin rules")
   }
-  let cohorts = ["parse-only", "decl-only", "recommended", "collections", "all", "tool"]
+  let cohorts = ["parse-only", "decl-only", "all", "tool"]
   let rule_text = @fs.read_file("\{results}/base-rules.txt").text()
   for line in rule_text.split("\n") {
     if !line.is_empty() {
@@ -187,15 +187,13 @@ async fn compare(
     } else {
       ["core", cohort, settings.rounds.to_string(), ..inputs]
     }
-    let mut first = b""
-    for trial in 1..<=settings.reps {
-      let base = measure(base_exe, args, results, samples, cohort~, trial~, side="base")
-      let candidate = measure(cand_exe, args, results, samples, cohort~, trial~, side="candidate")
+    for trial in 1..<=settings.reps; first = b"" {
+      let base = measure(exe=base_exe, args~, results~, samples~, cohort~, trial~, side="base")
+      let candidate = measure(exe=cand_exe, args~, results~, samples~, cohort~, trial~, side="candidate")
       guard base == candidate else {
         fail("Baseline and candidate output differ for \{cohort} trial \{trial}")
       }
       if trial == 1 {
-        first = base
         @fs.write_file("\{results}/\{cohort}.findings.txt", base)
         if cohort == "all" {
           @fs.write_file("\{results}/all.once.txt", drop_summary(base))
@@ -207,6 +205,7 @@ async fn compare(
             fail("Tool output does not match repeated all-rule diagnostics")
           }
         }
+        continue base
       } else if base != first {
         fail("Output changed between trials for \{cohort} trial \{trial}")
       }
@@ -223,5 +222,5 @@ async fn main {
   let base = @fs.realpath(base)
   let candidate = @fs.realpath(candidate)
   @fs.mkdir(results)
-  compare(base, candidate, @fs.realpath(results), settings)
+  compare(baseline=base, candidate~, results=@fs.realpath(results), settings~)
 }

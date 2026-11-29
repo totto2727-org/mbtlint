@@ -1,6 +1,6 @@
 # Simplification rules
 
-Use `@preset.with_simplifications(@core.Config())` to enable this group, or register a single rule with `Config::with_rule`.
+`@preset.recommended()` enables all six rules on this page.
 These rules use the MoonBit parser AST, not type checking or constant evaluation.
 
 | Rule ID | Constructor | Reports | Fix |

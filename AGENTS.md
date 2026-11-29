@@ -7,7 +7,7 @@
 | `moon.mod` | Module metadata for the three importable packages |
 | `core/` | Config, listener and rule types, parser traversal, fixes, cache, and the Admiral adapter |
 | `rule/` | Built-in rule constructors, one file per rule ID |
-| `preset/` | Recommended defaults and optional rule packs, one file per pack |
+| `preset/` | The single built-in preset, which enables every built-in rule |
 | `lint.mbtx` | Example consumer configuration and standalone entry point, not an installed executable |
 | `<package>/*_test.mbt`, `test/` | Library tests, standalone script fixture, and cache measurements |
 | `README.mbt.md`, `docs/` | Consumer documentation and rule reference |
@@ -30,6 +30,21 @@ Keep `README.md` as a relative symlink to `README.mbt.md`.
 | `moon run --target native test/test_script.mbtx` | Exercise `moon run lint.mbtx` through an isolated registry fixture |
 | `moon info` | Regenerate the tracked package interfaces after public API changes |
 | `moon package --list` | Review which files the package contains without publishing |
+
+### Try an unreleased checkout
+
+Build a temporary registry with the current checkout and its resolved dependencies:
+
+```bash
+script_home=$(moon run --target native test/test_script.mbtx -- prepare-home)
+MOON_HOME="$script_home" moon run lint.mbtx -- --help
+git ls-files -z -- '*.mbt' '*.mbtx' | xargs -0 env MOON_HOME="$script_home" moon run lint.mbtx --
+```
+
+This does not publish a package or modify the regular Moon home.
+Use a fresh temporary registry after changing the library.
+Remove the temporary directory when you no longer need it.
+Run `moon run --target native test/test_script.mbtx -- measure-cache` for local cache measurements.
 
 ## Package boundaries
 

@@ -19,14 +19,10 @@ pub fn prefer_field_pun() -> @core.Rule {
           field.expr is Ident(id={ name: Ident(name~), .. }, loc~) &&
           field.label.name == name {
           report_pun(
-            ctx,
-            { start: field.label.loc.start, end: loc.end, },
-            name + ":" + name,
-            if comma {
-              name + ","
-            } else {
-              name
-            },
+            ctx~,
+            loc={ start: field.label.loc.start, end: loc.end, },
+            expected=name + ":" + name,
+            replacement=if comma { name + "," } else { name },
           )
         }
       }

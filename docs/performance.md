@@ -3,7 +3,7 @@
 The engine skips the expression walk if no rule registers an expression callback.
 When both callback kinds are present, it still calls declaration listeners before visiting each declaration's expressions and keeps registration order within each kind.
 The collection builders and search rules now check the operation shape before recursively validating its source and callbacks.
-On the seven matching build and search examples in the benchmark fixture, this reduces source validation from 21 to 7 top-level calls and callback validation from 27 to 9 top-level calls when the pack is enabled.
+On the seven matching build and search examples in the benchmark fixture, this reduces source validation from 21 to 7 top-level calls and callback validation from 27 to 9 top-level calls when all collection rules are enabled.
 Those are control-flow counts for the matching examples, not timings.
 
 ## Run the benchmark
@@ -25,8 +25,9 @@ REPS=5 ROUNDS=16 TOOL_COPIES=16 \
 The results directory must not already exist.
 The inputs are the baseline's `.mbt` files in the three packages, `lint.mbtx`, and a fixture that triggers each builtin at least once.
 `core` cohorts read the sources once per sample and then call `Config::lint` repeatedly, including parsing on every pass.
-They include parse-only, declaration-only, recommended, collection, all-rule, and each of the 31 builtin configurations in isolation.
-`tool` launches the actual Admiral app with all builtins set to warnings and `--no-cache`, including argument handling, file reads, UTF-8 decoding, lint and diagnostic rendering.
+They include parse-only, declaration-only, the all-rule preset, and each of the 31 built-in rules in isolation.
+`tool` launches the actual Admiral app with the all-rule preset and `--no-cache`, including argument handling, file reads, UTF-8 decoding, lint, and diagnostic rendering.
+The benchmark treats lint findings as expected but fails on other process errors.
 `TOOL_COPIES` repeats the list of paths in one invocation, so it measures uncached linting on a warm filesystem rather than cold storage.
 
 The script alternates baseline and candidate processes and writes wall, user and system seconds from the system `time -p` command to `samples.tsv`.

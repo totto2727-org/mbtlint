@@ -1,8 +1,8 @@
 # Static contracts
 
-Enable these checks with `@preset.with_static_contracts(@core.Config())`.
-The pack is opt-in and registers all three rules at error severity without automatic fixes.
-Use `with_rule` with the corresponding constructor to enable rules individually or override their severity.
+`@preset.recommended()` enables all three rules at error severity.
+None offers an automatic fix.
+Use `with_rule` with a rule constructor to change its severity.
 
 | Rule ID | Constructor | What it reports |
 | --- | --- | --- |

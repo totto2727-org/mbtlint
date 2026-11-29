@@ -1,4 +1,5 @@
 ///|
+/// Report duplicate names within a single file.
 pub fn no_duplicate_test_name() -> @core.Rule {
   builtin_rule("no-duplicate-test-name", ctx => {
     let seen : Set[String] = Set([])

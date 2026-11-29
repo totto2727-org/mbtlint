@@ -21,7 +21,7 @@ pub fn simplify_bool_match() -> @core.Rule {
       } else {
         "Use the Boolean scrutinee directly."
       }
-      simplification_bool_result(ctx, loc, value, negate, message)
+      simplification_bool_result(ctx~, loc~, operand=value, negate~, message~)
     })
   })
 }

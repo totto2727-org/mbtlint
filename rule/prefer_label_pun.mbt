@@ -16,10 +16,10 @@ pub fn prefer_label_pun() -> @core.Rule {
         if arg.value is Ident(id={ name: Ident(name~), .. }, loc~) &&
           name == label.name {
           report_pun(
-            ctx,
-            { start: label.loc.start, end: loc.end, },
-            name + separator + name,
-            name + suffix,
+            ctx~,
+            loc={ start: label.loc.start, end: loc.end, },
+            expected=name + separator + name,
+            replacement=name + suffix,
           )
         }
       }

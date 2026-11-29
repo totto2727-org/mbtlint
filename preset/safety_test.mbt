@@ -1,5 +1,5 @@
 ///|
-test "safety pack exempts expected panic tests and resumes on the next declaration" {
+test "recommended preset exempts expected panic tests and resumes on the next declaration" {
   let source =
     #|test "panic expected" {
     #|  abort("expected")
@@ -10,16 +10,13 @@ test "safety pack exempts expected panic tests and resumes on the next declarati
     #|test "panic_legacy" { panic() }
     #|test "panic" { panic() }
     #|test "panicking is not an expected panic prefix" { panic() }
-    #|test { abort("unexpected") }
+    #|test "failure is unexpected" { abort("unexpected") }
     #|fn f() -> Unit {
     #|  ignore(None.unwrap())
     #|  try! run()
     #|  ignore([1].unsafe_get(2))
     #|}
-  let findings = @preset.with_safety(@core.Config()).lint(
-    path="sample.mbt",
-    source~,
-  )
+  let findings = @preset.recommended().lint(path="sample.mbt", source~)
   assert_eq(
     findings.map(finding => (finding.rule_id, finding.loc.start.lnum)),
     [

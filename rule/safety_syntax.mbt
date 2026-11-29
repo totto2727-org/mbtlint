@@ -3,10 +3,10 @@ fn safety_listener(
   ctx : @core.Context,
   check : (@syntax.Expr) -> (@basic.Location, String)?,
 ) -> @core.Listener {
-  let mut expects_panic = false
+  let expects_panic = Ref(false)
   @core.Listener(
     on_decl=decl => {
-      expects_panic = match decl {
+      expects_panic.val = match decl {
         TopTest(name=Some((name, _)), ..) =>
           name == "panic" ||
           name.has_prefix("panic ") ||
@@ -15,7 +15,7 @@ fn safety_listener(
       }
     },
     on_expr=expr => {
-      if !expects_panic && check(expr) is Some((loc, message)) {
+      if !expects_panic.val && check(expr) is Some((loc, message)) {
         (ctx.report)(loc, message)
       }
     },

@@ -18,11 +18,11 @@ fn simplification_bool(expr : @syntax.Expr) -> Bool? {
 
 ///|
 fn simplification_bool_result(
-  ctx : @core.Context,
-  loc : @basic.Location,
-  operand : @syntax.Expr,
-  negate : Bool,
-  message : String,
+  ctx~ : @core.Context,
+  loc~ : @basic.Location,
+  operand~ : @syntax.Expr,
+  negate~ : Bool,
+  message~ : String,
   allow_fix~ : Bool = true,
 ) -> Unit {
   let operand_loc = operand.loc()

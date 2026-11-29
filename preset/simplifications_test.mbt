@@ -1,6 +1,6 @@
 ///|
 test "comment and else-if boundaries keep diagnostics without edits" {
-  let config = @preset.with_simplifications(@core.Config())
+  let config = @preset.recommended()
   let source =
     #|fn f(a : Bool, b : Bool) -> Bool {
     #|  ignore(if a {
@@ -31,7 +31,7 @@ test "comment and else-if boundaries keep diagnostics without edits" {
 
 ///|
 test "Boolean fixes apply to an mbtx body after Unicode text" {
-  let config = @preset.with_simplifications(@core.Config())
+  let config = @preset.recommended()
   let source =
     #|---
     #|import {}

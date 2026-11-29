@@ -1,8 +1,9 @@
 ///|
 fn collection_rule_ids(source : String) -> Array[String?] {
-  @preset.with_collections(@core.Config())
+  @preset.recommended()
   .lint(path="sample.mbt", source~)
   .map(finding => finding.rule_id)
+  .filter(id => id is None || id.unwrap_or("").has_prefix("prefer-collection-"))
 }
 
 ///|
@@ -28,10 +29,7 @@ test "collection construction recognizes map, filter, fused filter-map and plain
     #|  for x in xs.iter() { out.push(x) }
     #|  out
     #|}
-  let findings = @preset.with_collections(@core.Config()).lint(
-    path="sample.mbt",
-    source~,
-  )
+  let findings = @preset.recommended().lint(path="sample.mbt", source~)
   assert_eq(findings.map(d => d.rule_id), [
     Some("prefer-collection-map"),
     Some("prefer-collection-filter"),
@@ -182,8 +180,6 @@ test "collection rules can be selected and overridden independently" {
     .lint(path="sample.mbt", source~)
   assert_eq(findings.map(d => d.rule_id), [Some("prefer-collection-map")])
   assert_true(findings[0].severity == @core.Error)
-  let without_map = @preset.with_collections(@core.Config()).without_rule(
-    "prefer-collection-map",
-  )
+  let without_map = @preset.recommended().without_rule("prefer-collection-map")
   assert_eq(without_map.lint(path="sample.mbt", source~).length(), 0)
 }

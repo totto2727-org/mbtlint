@@ -36,13 +36,6 @@ fn builtin_rules() -> Array[@core.Rule] {
 }
 
 ///|
-fn all_rules() -> @core.Config {
-  builtin_rules().fold(init=@core.Config(), (config, rule) => {
-    config.with_rule(rule, severity=Warning)
-  })
-}
-
-///|
 fn benchmark_config(cohort : String) -> @core.Config raise {
   let base = @core.Config()
   match cohort {
@@ -53,9 +46,7 @@ fn benchmark_config(cohort : String) -> @core.Config raise {
       .with_rule(@rule.require_public_docs())
       .with_rule(@rule.prefer_labelled_parameters())
       .with_rule(@rule.require_named_tests())
-    "recommended" => @preset.recommended()
-    "collections" => @preset.with_collections(base)
-    "all" => all_rules()
+    "all" => @preset.recommended()
     _ => {
       for rule in builtin_rules() {
         if rule.id == cohort {
@@ -121,8 +112,11 @@ async fn main {
       [_, "core", cohort, rounds, .. paths] =>
         run_core(cohort, @string.parse_int(rounds[:], radix=10), paths)
       [_, "tool", .. options] => {
-        let app = @core.engine(all_rules(), emit=emit_finding)
-        app.run(argv=Some(options.to_owned()))
+        let app = @core.engine(@preset.recommended(), emit=emit_finding)
+        try app.run(argv=Some(options.to_owned())) catch {
+          @core.LintFailed(_) => ()
+          err => raise err
+        }
       }
       _ =>
         fail(

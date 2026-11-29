@@ -31,14 +31,13 @@ pub fn engine(
     options=[fix, no_cache],
     positionals=[files],
     run=Some(ctx => {
-      let mut errors = 0
       let write = ctx.get_bool(fix)
       let cache = if write || ctx.get_bool(no_cache) {
         None
       } else {
         LintCache::open(config, cache_dir)
       }
-      for path in ctx.get_strings_required(files).all {
+      let errors = for path in ctx.get_strings_required(files).all; total = 0 {
         guard path.has_suffix(".mbt") || path.has_suffix(".mbtx") else {
           fail("Expected a .mbt or .mbtx source file: \{path}")
         }
@@ -63,16 +62,19 @@ pub fn engine(
           }
           result.diagnostics
         } else if cache is Some(cache) {
-          cache.lint(config, path, source, bytes)
+          cache.lint(config~, path~, source~, bytes~)
         } else {
           config.lint(path~, source~)
         }
-        for d in diagnostics {
+        let next = for d in diagnostics; count = total {
           emit(d)
-          if d.severity == Error {
-            errors += 1
-          }
+          continue count + (if d.severity == Error { 1 } else { 0 })
+        } nobreak {
+          count
         }
+        continue next
+      } nobreak {
+        total
       }
       if errors > 0 {
         raise LintFailed(errors)

@@ -28,10 +28,15 @@ test "native rules see real nested AST nodes and keep mbtx body positions" {
 
 ///|
 test "a parser failure is reported even without rules and does not invoke a rule" {
+  let calls = Ref(0)
   let config = @core.Config().with_rule(
-    @core.Rule("unreachable", _ => abort("Rule ran on invalid AST")),
+    @core.Rule("unreachable", _ => {
+      calls.val += 1
+      @core.Listener()
+    }),
   )
   let findings = config.lint(path="broken.mbt", source="fn {")
+  assert_eq(calls.val, 0)
   assert_true(!findings.is_empty())
   for d in findings {
     assert_true(d.rule_id is None && d.severity == Error)

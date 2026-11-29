@@ -1,6 +1,8 @@
 ///|
 fn new_cache_fixture() -> String raise {
-  let nonce = @env.rand(16).unwrap()
+  guard @env.rand(16) is Some(nonce) else {
+    fail("Cannot generate fixture name")
+  }
   let dir = "tmp/mbtlint-cache-test-" + @crypto.bytes_to_hex_string(nonce)
   if !@fs.path_exists("tmp") {
     @fs.create_dir("tmp") catch {
@@ -12,12 +14,12 @@ fn new_cache_fixture() -> String raise {
 }
 
 ///|
-fn remove_cache_fixture(dir : String) -> Unit {
+fn try_remove_cache_fixture(dir : String) -> Unit {
   let children = @fs.read_dir(dir) catch { _ => return }
   for child in children {
     let path = "\{dir}/\{child}"
     if (@fs.is_dir(path) catch { _ => false }) {
-      remove_cache_fixture(path)
+      try_remove_cache_fixture(path)
     } else {
       @fs.remove_file(path) catch {
         _ => ()
@@ -87,7 +89,7 @@ fn assert_diagnostics_equal(
 ///|
 async test "warm cache reproduces diagnostics, edits and CLI error count" {
   let root = new_cache_fixture()
-  defer remove_cache_fixture(root)
+  defer try_remove_cache_fixture(root)
   let file = "\{root}/source.mbtx"
   let dir = "\{root}/nested/cache"
   let source = "---\n// 🌙\n---\n// 🛰️\nlet a = 1\nlet b = 1\n"
@@ -121,7 +123,7 @@ async test "warm cache reproduces diagnostics, edits and CLI error count" {
 ///|
 async test "cache tracks bytes, file spelling, ordered rule IDs, revisions and severity" {
   let root = new_cache_fixture()
-  defer remove_cache_fixture(root)
+  defer try_remove_cache_fixture(root)
   let path = "\{root}/source.mbt"
   let cache = "\{root}/cache"
   @fs.write_string_to_file(path, "let a = 1\n")
@@ -171,7 +173,7 @@ async test "cache tracks bytes, file spelling, ordered rule IDs, revisions and s
 ///|
 async test "corruption, wrong slots, and unavailable storage fall back to lint" {
   let root = new_cache_fixture()
-  defer remove_cache_fixture(root)
+  defer try_remove_cache_fixture(root)
   let path = "\{root}/source.mbt"
   let second = "\{root}/other.mbt"
   let cache = "\{root}/cache"
@@ -196,11 +198,10 @@ async test "corruption, wrong slots, and unavailable storage fall back to lint" 
   assert_eq(calls.val, 3)
   assert_diagnostics_equal(cold, malformed_recovered)
   ignore(run_cache_cli(config, cache, [second]))
-  let other_name = @fs.read_dir(cache)
-    .iter()
-    .filter(name => name != slot_name)
-    .next()
-    .unwrap()
+  guard @fs.read_dir(cache).iter().find_first(name => name != slot_name)
+    is Some(other_name) else {
+    fail("Expected a cache entry for the second source")
+  }
   @fs.write_bytes_to_file(
     slot,
     @fs.read_file_to_bytes("\{cache}/\{other_name}"),
@@ -216,7 +217,7 @@ async test "corruption, wrong slots, and unavailable storage fall back to lint" 
 ///|
 async test "disabled, unversioned, and fix runs bypass cache reads and writes" {
   let root = new_cache_fixture()
-  defer remove_cache_fixture(root)
+  defer try_remove_cache_fixture(root)
   let path = "\{root}/source.mbt"
   let cache = "\{root}/cache"
   let unused = "\{root}/unused"

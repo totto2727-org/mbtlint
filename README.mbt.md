@@ -1,102 +1,94 @@
 # mbtlint
 
-`lint.mbtx` is the configuration and the entry point for this MoonBit source linter.
-There is no `mbtlint` executable, config loader, JavaScript runtime dependency, or model call.
+mbtlint is a programmable MoonBit source linter for projects that configure rules in `lint.mbtx`.
+It runs through Moon and does not install a separate executable.
+
+## Usage
+
+Use the [example `lint.mbtx`](lint.mbtx) as your starting point.
+To see the arguments and options, run:
+
+```console
+$ moon run lint.mbtx -- --help
+```
+
+Use `moon run lint.mbtx -- src/main.mbt` to lint a file in your project.
+Replace `src/main.mbt` with the paths to your `.mbt` or `.mbtx` files.
+Add `--fix` to apply one pass of available fixes or `--no-cache` to lint without reading or writing the cache.
+
+## Key features
+
+- Enable all 31 built-in rules with `@preset.recommended()`.
+- Add MoonBit rules that inspect the official parser's syntax tree.
+- Apply supported fixes on request and reuse diagnostics through a [local cache](docs/cache.md).
+
+## Prerequisites
+
+- **MoonBit**: The example is verified with Moon `0.1.20261119`.
+- **Nix**: Optional. Run `nix develop` in this repository to use its pinned toolchain.
+
+## Setup
+
+For a MoonBit module, add the library as a dependency:
+
+```bash
+moon add totto2727/mbtlint
+```
+
+A standalone `.mbtx` script instead uses versioned imports in its header, such as `"totto2727/mbtlint@0.1.0/preset"`.
+Moon resolves these imports through Mooncakes, not through a neighboring `moon.work`.
+To try an unreleased checkout, follow the [local script instructions](./AGENTS.md#try-an-unreleased-checkout).
+
+## API
+
+| Package | What it provides |
+| --- | --- |
+| [`totto2727/mbtlint/core`](core/) | Configuration, diagnostics, rule authoring, and the Admiral adapter |
+| [`totto2727/mbtlint/rule`](rule/) | One constructor per built-in rule, such as `@rule.no_mut()` |
+| [`totto2727/mbtlint/preset`](preset/) | The single built-in preset, `@preset.recommended()`, with every rule enabled |
+
+### Configure rules
+
+The preset enables the [safety](docs/safety.md), [collection](docs/collections.md), [convention](docs/conventions.md), [simplification](docs/simplifications.md), and [static contract](docs/static-contracts.md) checks.
+Collection suggestions and the two rules for record field and argument label shorthand are warnings.
+The other rules report errors.
+
+Use `config.without_rule("no-mut")` to remove a rule or `config.with_rule(@rule.no_mut(), severity=Warning)` to change its severity.
+Both return a new config and leave the original unchanged.
+`@core.Config()` builds an empty configuration for callers who need to assemble one themselves.
+
+| Rule | When a project may need an exception |
+| --- | --- |
+| `no-mut`, `no-unsafe-operations` | An in-place algorithm or a hot loop with a separately established bounds invariant may require mutation or unchecked access. |
+| `no-panic`, `no-try-bang`, `no-unsafe-unwrap` | A program may deliberately fail fast when it detects a broken invariant. The unwrap rule can also report a custom method with the same name. |
+| `catch-hides-failure`, `pure-name-is-pure`, `safe-name-is-safe` | Best-effort cleanup may return a literal fallback, or a parser may deliberately log. These rules infer intent from syntax and names, not behavior. |
+| `prefer-collection-*` | A custom iterable may not offer the suggested method. Verify evaluation order and allocation before rewriting a loop. These suggestions are warnings and do not offer fixes. |
+| `prefer-labelled-parameters`, `require-public-docs` | Changing positional parameters can break a public API, and generated public declarations may have no source documentation to edit. |
+
+### Run the linter
+
 `@core.engine(config)` returns an Admiral `CliApp`.
+Call `app.run()` to use the process arguments or pass `argv=Some(["src/main.mbt"])` explicitly.
+The [example script](lint.mbtx) prints diagnostics and exits with `0` for clean or warning-only input, `1` for lint errors, and `2` for invalid invocations or I/O errors.
 
-| Import | What it provides |
-| --- | --- |
-| [`totto2727/mbtlint/core`](core/) | Configuration, rule authoring, the lint and fix engine, and the Admiral adapter |
-| [`totto2727/mbtlint/rule`](rule/) | Individual built-in rule constructors, such as `@rule.no_mut()`, with one source file per rule ID |
-| [`totto2727/mbtlint/preset`](preset/) | Recommended defaults and optional packs, with one source file per pack |
+Use `config.lint(path~, source~)` for diagnostics without filesystem access.
+Use `config.fix(path~, source~)` to get revised source, the edit count, and remaining diagnostics without writing to disk.
+The engine skips overlapping edits and rejects the edit batch if the result does not parse.
+It does not type-check fixes.
 
-In a standalone script, put the module version before the package suffix, as in `"totto2727/mbtlint@0.1.0/core"`.
-
-## Run the example
-
-Run `nix develop` to enter the pinned environment, or use Moon `0.1.20261119`.
-Pushes to main publish `totto2727/mbtlint` on Mooncakes.
-Use the isolated fixture below to try an unreleased checkout.
-This Moon version resolves standalone script imports through the registry, not through a neighboring `moon.work`.
-Prepare the fixture from the repository root:
-
-```sh
-script_home=$(moon run --target native test/test_script.mbtx -- prepare-home)
-MOON_HOME="$script_home" moon run lint.mbtx -- --help
-MOON_HOME="$script_home" moon run lint.mbtx -- core/engine.mbt rule/no_mut.mbt
-```
-
-The preparation step packages the checkout and stages its resolved dependencies in a temporary Moon home.
-It does not publish a package, install a launcher, or modify registry entries in your regular Moon home.
-Prepare a fresh home after changing the library, and remove the temporary home when you no longer need it.
-Once the script import is available from the registry you use, the ordinary invocation is `moon run lint.mbtx -- file.mbt`.
-
-## Configure rules
-
-The [example script](lint.mbtx) implements a project-specific `println` warning and sets the process exit status.
-The library provides 31 distinct built-in rules, of which 17 are enabled in the recommended preset.
-The core of a minimal script is:
-
-```moonbit nocheck
-///|
-async fn main {
-  let config = @preset.recommended()
-  let app = @core.engine(config)
-  app.run()
-}
-```
-
-`app.run(argv=Some(["a.mbt", "b.mbtx"]))` uses explicit arguments instead of the process arguments.
-Pass individual source files, or expand globs in your script or shell.
-The example exits with `0` for clean or warning-only input, `1` for lint errors, or `2` for invalid invocations or I/O errors.
-
-| Policy | What it checks |
-| --- | --- |
-| Recommended errors | [Panic, unsafe unwraps, unchecked operations, and `try!`](docs/safety.md), explicit `mut`, `...` placeholders, duplicate named tests in a file, and variable self-assignment. |
-| Recommended warnings | [Recognizable map, filter, transfer, search, and fold loops](docs/collections.md), explicit same-name record fields and labelled arguments. Other `for` loops are allowed. |
-| `@preset.with_conventions(config)` | [MoonBit project conventions](docs/conventions.md), including public documentation, labelled parameters and error propagation. |
-| `@preset.with_simplifications(config)` | [Boolean and control-flow simplifications](docs/simplifications.md). |
-| `@preset.with_static_contracts(config)` | [Syntax-only subsets of Jev rules](docs/static-contracts.md). These do not claim to understand natural-language intent. |
-
-`no-mut` reports `let mut`, mutable record fields, and mutable enum constructor fields.
-It does not infer immutability through aliases or prohibit all calls to mutating methods.
-Start with `@core.Config()` for an empty rule list, or use `without_rule("no-mut")` to remove a rule from a preset.
-Use `@core.Config().with_rule(@rule.no_mut(), severity=Error)` to enable just the mutation check.
-`with_rule(rule, severity=Warning)` replaces the previous registration of that ID without mutating the original configuration.
-
-## Write a native rule
+### Write a rule
 
 Create a rule with `@core.Rule` and return a fresh `@core.Listener` for each file.
 `on_decl` sees top-level declarations before their children, and `on_expr` sees nested expressions in preorder.
-Both receive official [`moonbitlang/parser/syntax`](https://github.com/moonbitlang/parser) nodes, not JSON or token approximations.
-`ctx.program`, `ctx.source`, and `ctx.text(loc)` are available for checks that need the full AST or exact source spelling.
-Call `(ctx.report)(loc, message)` to report a finding, or `(ctx.report_fix)(loc, message, replacement)` to offer one replacement.
-The engine supplies the rule ID, source path, severity, and range.
-Parse errors have `rule_id=None` and prevent the rule callbacks from running on a recovered tree.
+Both receive [official MoonBit parser nodes](https://github.com/moonbitlang/parser).
+Use `ctx.text(loc)` for the exact source spelling, `(ctx.report)(loc, message)` to report a finding, or `(ctx.report_fix)(loc, message, replacement)` to offer an edit.
+Give deterministic rules a `revision` and change it whenever their behavior or captured inputs change.
+An unversioned rule disables disk cache reuse for that configuration.
 
-## Lint, fix and cache
+## Development
 
-`config.lint(path~, source~)` returns structured diagnostics without filesystem access.
-`config.fix(path~, source~)` performs one pass in memory and returns the new source, applied count, remaining diagnostics, and whether the batch was rejected.
-Only `moon run lint.mbtx -- --fix file.mbt` requests a file rewrite.
-Edits are ordered by starting offset, then by reporting order for ties.
-Overlapping edits are skipped, and the entire file's edit batch is rejected if the result does not parse.
-This is not a type check: rules must establish that their own fixes preserve meaning.
-The built-in fixes preserve comments or decline to edit, and no panic or mutation diagnostic rewrites the program.
-
-The Admiral adapter uses a [local lint cache](docs/cache.md) by default.
-Use `--no-cache` for a fresh check.
-A custom rule without a `revision` prevents reuse of that configuration's results.
-Only supply a revision when the rule is deterministic, and change it when the callback or its captured inputs change.
-
-## Verify the library
-
-Run `moon test` for parser-backed tests and `moon fmt --check` for library formatting.
-Run `moon run --target native test/test_script.mbtx` from the repository root to exercise the actual `moon run lint.mbtx` entry point in a separate project.
-Run `moon run --target native test/test_script.mbtx -- measure-cache` to compare disabled, empty, and populated caches on identical input and diagnostics.
-See [performance](docs/performance.md) for the benchmark commands and measurement scope.
-See [AGENTS.md](AGENTS.md) for development and CI commands.
+For project structure, local acceptance tests, and benchmark commands, see [AGENTS.md](./AGENTS.md) and the [performance guide](docs/performance.md).
 
 ## License
 
-[MIT](LICENSE).
+[MIT](./LICENSE)

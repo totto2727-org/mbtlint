@@ -21,11 +21,11 @@ pub fn simplify_bool_if() -> @core.Rule {
         }
         // A bare expression cannot replace the `if` directly following `else`.
         simplification_bool_result(
-          ctx,
-          loc,
-          cond,
-          !yes,
-          message,
+          ctx~,
+          loc~,
+          operand=cond,
+          negate=!yes,
+          message~,
           allow_fix=!else_if_starts.contains(loc.start.cnum),
         )
       }

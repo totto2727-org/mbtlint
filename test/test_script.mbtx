@@ -47,10 +47,10 @@ async fn checked_moon(args : Array[String]) -> String {
 }
 
 async fn stage_entry(
-  registry : String,
-  module_ : ResolvedModule,
-  archive : &@io.Data,
-  index : &@io.Data,
+  registry~ : String,
+  module_~ : ResolvedModule,
+  archive~ : &@io.Data,
+  index~ : &@io.Data,
 ) -> Unit {
   let name = module_.name
   guard name.split("/").to_array() is [owner, _] else {
@@ -81,10 +81,10 @@ async fn stage_registry(home : String) -> Unit {
     if module_.source.kind == "registry" {
       let name = module_.name
       stage_entry(
-        registry,
-        module_,
-        @fs.read_file("\{upstream}/registry/cache/\{name}/\{module_.version}.zip"),
-        @fs.read_file("\{upstream}/registry/index/user/\{name}.index"),
+        registry~,
+        module_~,
+        archive=@fs.read_file("\{upstream}/registry/cache/\{name}/\{module_.version}.zip"),
+        index=@fs.read_file("\{upstream}/registry/index/user/\{name}.index"),
       )
     }
   }
@@ -105,7 +105,7 @@ async fn stage_registry(home : String) -> Unit {
     "yanked": false,
     "deps": Json::object(deps),
   }
-  stage_entry(registry, root, archive, "\{index.stringify()}\n")
+  stage_entry(registry~, module_=root, archive~, index="\{index.stringify()}\n")
   @fs.rmdir(target, recursive=true)
 }
 
@@ -159,6 +159,20 @@ async fn admiral_interface(fixture : Fixture) -> Unit {
   ignore(fixture.lint([], expected=2))
 }
 
+async fn preset_reports_all_builtin_rules(fixture : Fixture) -> Unit {
+  let name = "all-rules.mbt"
+  @fs.write_file("\{fixture.project}/\{name}", @fs.read_file("bench/fixture.mbt.txt"))
+  let findings = fixture.lint(["--no-cache", name], expected=1)
+  let ids = Set([])
+  for line in findings.split("\n") {
+    if line.split_once(" [") is Some((_, rest)) &&
+      rest.split_once("] ") is Some((id, _)) {
+      ids.add(id.to_owned())
+    }
+  }
+  @test.assert_eq(ids.length(), 31)
+}
+
 async fn cache_timestamps(cache : String) -> Map[String, (Int64, Int)] {
   let timestamps = Map([])
   for name in @fs.readdir(cache) {
@@ -174,21 +188,21 @@ async fn cache_findings_and_changed_source(fixture : Fixture) -> Unit {
   let name = "source with spaces.mbt"
   let source = "\{fixture.project}/\{name}"
   let cache = "\{fixture.cache_home}/mbtlint"
-  @fs.write_file(source, "fn demo() { let mut value = 1; println(value) }\n")
+  @fs.write_file(source, "fn demo() { let mut value = 1; check(value=value) }\n")
   let uncached = fixture.lint(["--no-cache", name], expected=1)
   assert_false(@fs.exists(cache))
   let cold = fixture.lint([name], expected=1)
   @test.assert_eq(cold, uncached)
   assert_true(cold.contains("error [no-mut]"))
-  assert_true(cold.contains("warning [project/no-println]"))
+  assert_true(cold.contains("warning [prefer-label-pun]"))
   let slots = cache_timestamps(cache)
   assert_false(slots.is_empty())
   @test.assert_eq(fixture.lint([name], expected=1), cold)
   @test.assert_eq(cache_timestamps(cache), slots)
-  @fs.write_file(source, "fn demo() { println(1) }\n")
+  @fs.write_file(source, "fn demo(value : Int) { check(value=value) }\n")
   let changed = fixture.lint([name])
   assert_false(changed.contains("no-mut"))
-  assert_true(changed.contains("warning [project/no-println]"))
+  assert_true(changed.contains("warning [prefer-label-pun]"))
 }
 
 async fn fix_preserves_unicode_and_line_endings(fixture : Fixture) -> Unit {
@@ -216,30 +230,39 @@ async fn malformed_inputs_are_never_rewritten(fixture : Fixture) -> Unit {
 
 async fn accept(fixture : Fixture) -> Unit {
   admiral_interface(fixture)
+  preset_reports_all_builtin_rules(fixture)
   cache_findings_and_changed_source(fixture)
   fix_preserves_unicode_and_line_endings(fixture)
   malformed_inputs_are_never_rewritten(fixture)
-  println("4 CLI acceptance cases passed")
+  println("5 CLI acceptance cases passed")
 }
 
 async fn copy_benchmark_sources(fixture : Fixture) -> (Array[String], Int64) {
   let files = []
-  let mut size = 0L
-  for pkg in ["core", "preset", "rule"] {
+  let total = for pkg in ["core", "preset", "rule"]; bytes = 0L {
     @fs.mkdir("\{fixture.project}/\{pkg}")
     let names = @fs.readdir(pkg, include_hidden=false)
     names.sort_by(String::lexical_compare)
-    for name in names {
+    let subtotal = for name in names; bytes = bytes {
       let source = "\{pkg}/\{name}"
       if name.has_suffix(".mbt") && @fs.kind(source) == Regular {
         let content = @fs.read_file(source).binary()
         @fs.write_file("\{fixture.project}/\{source}", content)
         files.push(source)
-        size += content.length().to_int64()
+        continue bytes + content.length().to_int64()
       }
+    } nobreak {
+      bytes
     }
+    continue subtotal
+  } nobreak {
+    bytes
   }
-  (files, size)
+  let sample = "benchmark-fixture.mbt"
+  let content = @fs.read_file("bench/fixture.mbt.txt").binary()
+  @fs.write_file("\{fixture.project}/\{sample}", content)
+  files.push(sample)
+  (files, total + content.length().to_int64())
 }
 
 async fn measure(

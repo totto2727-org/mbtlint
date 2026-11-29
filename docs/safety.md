@@ -1,10 +1,10 @@
 # Safety rules
 
-Enable all four rules with `@preset.with_safety(config)`.
+`@preset.recommended()` enables these four rules.
 Each rule defaults to error severity.
 To opt in to a single rule or set its severity, pass its constructor to `config.with_rule(...)`.
 
-The pack skips test declarations named `panic` or whose names start with `panic ` or `panic_` because these tests are expected to panic.
+These rules skip test declarations named `panic` or whose names start with `panic ` or `panic_` because these tests are expected to panic.
 The exemption does not extend to a separate helper called from such a test.
 These rules inspect syntax, not types, imports, control flow, or runtime behavior.
 

@@ -155,7 +155,7 @@ fn ensure_cache_dir(dir : @path.Path) -> Unit raise @fs.IOError {
 }
 
 ///|
-fn LintCache::store(
+fn LintCache::try_store(
   self : LintCache,
   file : String,
   entry : CacheEntry,
@@ -176,10 +176,10 @@ fn LintCache::store(
 ///|
 fn LintCache::lint(
   self : LintCache,
-  config : Config,
-  path : String,
-  source : String,
-  bytes : Bytes,
+  config~ : Config,
+  path~ : String,
+  source~ : String,
+  bytes~ : Bytes,
 ) -> Array[Diagnostic] {
   let slot = cache_digest(
     @utf8.encode(@json.to_json((self.rules_digest, self.cwd, path)).stringify()),
@@ -192,7 +192,7 @@ fn LintCache::lint(
     return entry.diagnostics.map(d => d.unpack(path))
   }
   let diagnostics = config.lint(path~, source~)
-  self.store(file, {
+  self.try_store(file, {
     slot,
     source_digest,
     diagnostics: diagnostics.map(CachedDiagnostic::pack),

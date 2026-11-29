@@ -1,7 +1,7 @@
 # MoonBit conventions
 
-Use `@preset.with_conventions(@core.Config())` to enable the six rules on this page.
-Each rule has a public constructor, so you can also enable it with `with_rule` or remove it from the pack with `without_rule`.
+`@preset.recommended()` enables all six rules on this page.
+Use `without_rule` to remove a rule or `with_rule` with its constructor to change its severity.
 The rules report diagnostics and do not rewrite code.
 They inspect the MoonBit parser's syntax tree without type checking or resolving package aliases.
 

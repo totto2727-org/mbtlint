@@ -1,4 +1,5 @@
 ///|
+/// Suggest copying an array or materializing an iterator instead of a transfer loop.
 pub fn prefer_collection_transfer() -> @core.Rule {
   collection_advice("prefer-collection-transfer", collection_build, operation => {
     match operation {

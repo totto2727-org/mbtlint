@@ -9,7 +9,13 @@ pub fn redundant_bool_pattern() -> @core.Rule {
         } else {
           "Negate the Boolean expression instead of matching `is false`."
         }
-        simplification_bool_result(ctx, loc, value, !expected, message)
+        simplification_bool_result(
+          ctx~,
+          loc~,
+          operand=value,
+          negate=!expected,
+          message~,
+        )
       }
     })
   })

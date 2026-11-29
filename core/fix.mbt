@@ -7,6 +7,7 @@ pub struct Edit {
 }
 
 ///|
+/// The result of one fix pass, including findings left after the edits.
 pub struct FixResult {
   source : String
   applied : Int32
@@ -16,16 +17,14 @@ pub struct FixResult {
 
 ///|
 /// Parser locations count Unicode scalars, while String slices use UTF-16.
-priv struct LazyOffsets {
-  source : String
-  mut table : Array[Int32]?
-}
+priv struct LazyOffsets(Ref[Array[Int32]?])
 
 ///|
 fn LazyOffsets::range(
   self : LazyOffsets,
-  path : String,
-  loc : @basic.Location,
+  path~ : String,
+  source~ : String,
+  loc~ : @basic.Location,
 ) -> (Int32, Int32)? {
   guard loc.start.fname == path &&
     loc.end.fname == path &&
@@ -34,16 +33,16 @@ fn LazyOffsets::range(
     loc.start.cnum <= loc.end.cnum else {
     return None
   }
-  let table = match self.table {
+  let table = match self.0.val {
     Some(table) => table
     None => {
       let table = [0]
-      let mut pos = 0
-      for ch in self.source {
-        pos += if ch.to_int() >= 0x10000 { 2 } else { 1 }
-        table.push(pos)
+      for ch in source; pos = 0 {
+        let next = pos + (if ch.to_int() >= 0x10000 { 2 } else { 1 })
+        table.push(next)
+        continue next
       }
-      self.table = Some(table)
+      self.0.val = Some(table)
       table
     }
   }
@@ -67,18 +66,17 @@ pub fn Config::fix(
   }
   edits.sort_by_key(entry => (entry.1.start, entry.0))
   let out = StringBuilder()
-  let mut cursor = 0
-  let mut last_start = -1
-  let mut applied = 0
-  for (_, e) in edits {
+  let (cursor, applied) = for
+    (_, e) in edits
+    cursor = 0, last_start = -1, applied = 0 {
     if e.start < cursor || e.start == last_start {
       continue
     }
     out.write_view(source[cursor:e.start])
     out.write_string(e.replacement)
-    last_start = e.start
-    cursor = e.end
-    applied += 1
+    continue e.end, e.start, applied + 1
+  } nobreak {
+    (cursor, applied)
   }
   if applied == 0 {
     return { source, diagnostics, applied, rejected: false, }

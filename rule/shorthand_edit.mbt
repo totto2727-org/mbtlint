@@ -1,9 +1,9 @@
 ///|
 fn report_pun(
-  ctx : @core.Context,
-  loc : @basic.Location,
-  expected : String,
-  replacement : String,
+  ctx~ : @core.Context,
+  loc~ : @basic.Location,
+  expected~ : String,
+  replacement~ : String,
 ) -> Unit {
   let message = "Use the shorthand `\{replacement}`."
   if ctx.text(loc) is Some(text) {

@@ -1,4 +1,5 @@
 ///|
+/// Suggest `filter` or `filter_map` for loops that build a filtered array.
 pub fn prefer_collection_filter() -> @core.Rule {
   collection_advice("prefer-collection-filter", collection_build, operation => {
     match operation {

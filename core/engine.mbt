@@ -39,7 +39,7 @@ pub fn Config::lint(
   if self.rules.is_empty() {
     return diagnostics
   }
-  let offsets = LazyOffsets::{ source, table: None, }
+  let offsets = LazyOffsets(Ref(None))
   let decl_visitors = []
   let expr_visitors = []
   for entry in self.rules {
@@ -62,7 +62,7 @@ pub fn Config::lint(
       report: (loc, message) => report(loc, message, None),
       report_fix: (loc, message, replacement) => {
         let edit = offsets
-          .range(path, loc)
+          .range(path~, source~, loc~)
           .map(range => {
             let (start, end) = range
             Edit::{ start, end, replacement, }
