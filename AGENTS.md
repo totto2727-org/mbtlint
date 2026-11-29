@@ -43,6 +43,8 @@ Use the isolated script fixture for local registry resolution rather than publis
 ## CI and publication
 
 Keep validation on pull requests and pushes to `main`.
+Use the `template-moonbit-simple` check job unchanged by default.
+Run standalone script checks and package inspection locally with the commands above.
 Change inherited workflows only for an explicit request or a demonstrated project requirement.
 Keep shared validation actions on `@main`.
 Keep the Mooncakes publish workflow enabled on pushes to `main`.
