@@ -218,6 +218,48 @@ async fn fix_preserves_unicode_and_line_endings(fixture : Fixture) -> Unit {
   @test.assert_eq(@fs.read_file(path).binary(), fixed)
 }
 
+async fn formatted_line_ignores_keep_documentation_and_skip_fixes(
+  fixture : Fixture,
+) -> Unit {
+  let name = "line-ignore.mbtx"
+  let path = "\{fixture.project}/\{name}"
+  let directive = "// mbtlint-ignore-next-line prefer-labelled-parameters -- Keep the legacy API."
+  let declaration =
+    $|///|
+    $|/// Computes the score for legacy callers.
+    $|\{directive}
+    $|pub fn score(first_parameter : Int32, second_parameter : Int32, third_parameter : Int32, fourth_parameter : Int32) -> Int32 {
+    $|  first_parameter + second_parameter + third_parameter + fourth_parameter
+    $|}
+  @fs.write_file(path, declaration)
+  ignore(checked_moon(["fmt", path]))
+  let formatted = @fs.read_file(path).text()
+  assert_true(formatted.contains("\{directive}\npub fn score(\n"))
+  @test.assert_eq(fixture.lint([name]), "")
+  let calls =
+    #|///|
+    #|fn f(x : Int32) {
+    #|  check(x=x) // mbtlint-ignore-line prefer-label-pun -- Keep explicit forwarding.
+    #|  check(x=x)
+    #|}
+  let source = "\{formatted}\n\{calls}\n"
+  @fs.write_file(path, source)
+  let cold = fixture.lint([name])
+  @test.assert_eq(
+    cold.split("\n").filter(line => line.contains("warning [prefer-label-pun]")).count(),
+    1,
+  )
+  @test.assert_eq(fixture.lint([name]), cold)
+  @test.assert_eq(fixture.lint(["--fix", name]), "")
+  let fixed = @fs.read_file(path).text()
+  @test.assert_eq(fixed, source.replace(old="  check(x=x)\n", new="  check(x~)\n"))
+  assert_true(fixed.contains("check(x=x) // mbtlint-ignore-line"))
+  @fs.write_file(path, fixed.replace(old="\{directive}\n", new=""))
+  let unsuppressed = fixture.lint([name], expected=1)
+  assert_true(unsuppressed.contains("error [prefer-labelled-parameters]"))
+  assert_false(unsuppressed.contains("[require-public-docs]"))
+}
+
 async fn malformed_inputs_are_never_rewritten(fixture : Fixture) -> Unit {
   let path = "\{fixture.project}/invalid.mbt"
   for input in [(b"fn f() {", 1), (b"//\xFF\nlet x = 1", 2)] {
@@ -233,8 +275,9 @@ async fn accept(fixture : Fixture) -> Unit {
   preset_reports_all_builtin_rules(fixture)
   cache_findings_and_changed_source(fixture)
   fix_preserves_unicode_and_line_endings(fixture)
+  formatted_line_ignores_keep_documentation_and_skip_fixes(fixture)
   malformed_inputs_are_never_rewritten(fixture)
-  println("5 CLI acceptance cases passed")
+  println("6 CLI acceptance cases passed")
 }
 
 async fn copy_benchmark_sources(fixture : Fixture) -> (Array[String], Int64) {

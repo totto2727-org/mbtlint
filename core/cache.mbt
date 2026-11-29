@@ -1,7 +1,7 @@
 ///|
 /// Bump the engine revision when changing parse or diagnostic semantics or this
 /// cache format. Keep the dependency revisions in sync with moon.mod.
-let cache_schema = "mbtlint-engine:1/parser:0.4.9/lexer:0.4.5"
+let cache_schema = "mbtlint-engine:2/parser:0.4.9/lexer:0.4.5"
 
 ///|
 let cache_entry_limit : Int32 = 1024 * 1024

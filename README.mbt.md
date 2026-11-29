@@ -55,11 +55,27 @@ The other rules report errors.
 
 Use `config.without_rule("no-mut")` to remove a rule or `config.with_rule(@rule.no_mut(), severity=Warning)` to change its severity.
 Both return a new config and leave the original unchanged.
-For a narrow exception, use `rule.filter_reports(keep, revision="1")` and register the resulting rule with `with_rule`.
-The predicate receives the file context and the reported source location.
-It filters both diagnostics and their fixes without changing the rule ID.
-Change the filter revision when its behavior changes so the engine does not reuse stale diagnostics.
 `@core.Config()` builds an empty configuration for callers who need to assemble one themselves.
+
+### Ignore a rule on one line
+
+Put `// mbtlint-ignore-next-line <rule-id> -- <reason>` immediately before the line to ignore, or append `// mbtlint-ignore-line <rule-id> -- <reason>` to that line.
+Use one exact rule ID and a nonempty reason in an ordinary `//` comment.
+For a documented declaration, put the next-line comment after the `///` documentation and directly before the declaration.
+The next-line form stays on the intended declaration if the formatter wraps its signature.
+
+```mbt
+///|
+/// Computes the score for legacy callers.
+// mbtlint-ignore-next-line prefer-labelled-parameters -- Keep the existing public signature.
+pub fn score(a : Int32, b : Int32, c : Int32, d : Int32) -> Int32 {
+  a + b + c + d
+}
+```
+
+The comment suppresses diagnostics and their suggested fixes only when the rule ID and the diagnostic's start line match.
+The next-line form targets the next physical line, even if it is blank.
+No directive can suppress parser errors, and wildcards, ranges, and file-wide ignores are not supported.
 
 | Rule | When a project may need an exception |
 | --- | --- |

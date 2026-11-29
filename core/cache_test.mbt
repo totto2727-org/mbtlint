@@ -171,28 +171,30 @@ async test "cache tracks bytes, file spelling, ordered rule IDs, revisions and s
 }
 
 ///|
-async test "changing a report filter revision does not reuse older findings" {
+async test "editing a line ignore invalidates cached diagnostics and fixes" {
   let root = new_cache_fixture()
   defer try_remove_cache_fixture(root)
   let path = "\{root}/source.mbt"
   let cache = "\{root}/cache"
   @fs.write_string_to_file(path, "let a = 1\n")
   let calls = Ref(0)
-  let rule = observe_one("one", calls, revision="1")
-  let base = @core.Config().with_rule(rule)
-  let filtered = base.with_rule(
-    rule.filter_reports((_, _) => false, revision="1"),
+  let config = @core.Config().with_rule(observe_one("one", calls, revision="1"))
+  let (original, original_errors) = run_cache_cli(config, cache, [path])
+  assert_eq(original_errors, 1)
+  assert_true(original[0].fix is Some(_))
+  @fs.write_string_to_file(
+    path, "let a = 1 // mbtlint-ignore-line one -- keep this value\n",
   )
-  let revised = base.with_rule(
-    rule.filter_reports((_, _) => true, revision="2"),
-  )
-  let (original, _) = run_cache_cli(base, cache, [path])
-  let (cold, _) = run_cache_cli(filtered, cache, [path])
-  let (warm, _) = run_cache_cli(filtered, cache, [path])
+  let (cold, cold_errors) = run_cache_cli(config, cache, [path])
+  let (warm, warm_errors) = run_cache_cli(config, cache, [path])
   assert_true(cold.is_empty() && warm.is_empty())
+  assert_eq((cold_errors, warm_errors), (0, 0))
   assert_eq(calls.val, 2)
-  let (changed, _) = run_cache_cli(revised, cache, [path])
+  assert_eq(@fs.read_dir(cache).length(), 1)
+  @fs.write_string_to_file(path, "let a = 1\n")
+  let (changed, changed_errors) = run_cache_cli(config, cache, [path])
   assert_eq(calls.val, 3)
+  assert_eq(changed_errors, original_errors)
   assert_diagnostics_equal(original, changed)
 }
 

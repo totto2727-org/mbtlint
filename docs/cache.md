@@ -13,6 +13,7 @@ Missing, unreadable, or corrupt cache entries never prevent linting.
 You can remove the cache directory at any time.
 
 A cache hit requires the same engine/parser revision, working directory, exact input path, source bytes, and ordered list of rule IDs, revisions, and severities.
+Adding, editing, or removing a line-ignore comment changes the source bytes, so the next run recomputes diagnostics for that file.
 The cache keeps one entry of up to 1 MiB per path and rule configuration, not one per source edit.
 It stores diagnostics, including suggested edits, but does not store the source file or use cached edits to modify a file.
 

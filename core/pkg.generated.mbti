@@ -71,7 +71,6 @@ pub struct Rule {
   create : (Context) -> Listener
 }
 pub fn Rule::Rule(String, (Context) -> Listener, revision? : String) -> Self
-pub fn Rule::filter_reports(Self, (Context, @basic.Location) -> Bool, revision~ : String) -> Self
 
 #derive(Eq)
 pub(all) enum Severity {

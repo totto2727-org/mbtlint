@@ -39,12 +39,26 @@ pub fn Config::lint(
   if self.rules.is_empty() {
     return diagnostics
   }
+  let ignores = collect_line_ignores(path, source)
   let offsets = LazyOffsets(Ref(None))
   let decl_visitors = []
   let expr_visitors = []
   for entry in self.rules {
     let (rule, severity) = entry
-    fn report(loc, message, fix) {
+    fn report(loc : @basic.Location, message : String, replacement : String?) {
+      if ignores is Some(ignores) &&
+        loc.start.fname == path &&
+        ignores.contains((loc.start.lnum, rule.id)) {
+        return
+      }
+      let fix = replacement.bind(text => {
+        offsets
+        .range(path~, source~, loc~)
+        .map(range => {
+          let (start, end) = range
+          Edit::{ start, end, replacement: text, }
+        })
+      })
       diagnostics.push(Diagnostic::{
         path,
         rule_id: Some(rule.id),
@@ -61,13 +75,7 @@ pub fn Config::lint(
       offsets,
       report: (loc, message) => report(loc, message, None),
       report_fix: (loc, message, replacement) => {
-        let edit = offsets
-          .range(path~, source~, loc~)
-          .map(range => {
-            let (start, end) = range
-            Edit::{ start, end, replacement, }
-          })
-        report(loc, message, edit)
+        report(loc, message, Some(replacement))
       },
     })
     if listener.on_decl is Some(visit) {

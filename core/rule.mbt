@@ -85,30 +85,6 @@ pub fn Rule::Rule(
 }
 
 ///|
-/// Keep only the reports and fixes accepted by a deterministic predicate.
-/// Change `revision` when the predicate or its captured inputs change.
-pub fn Rule::filter_reports(
-  self : Rule,
-  keep : (Context, @basic.Location) -> Bool,
-  revision~ : String,
-) -> Rule {
-  let revision = self.revision.map(base => {
-    @json.to_json((base, revision)).stringify()
-  })
-  Rule(self.id, revision?, ctx => {
-    (self.create)({
-      ..ctx,
-      report: (loc, message) => if keep(ctx, loc) { (ctx.report)(loc, message) },
-      report_fix: (loc, message, replacement) => {
-        if keep(ctx, loc) {
-          (ctx.report_fix)(loc, message, replacement)
-        }
-      },
-    })
-  })
-}
-
-///|
 /// An ordered set of enabled rules and their severities.
 pub struct Config {
   priv rules : Array[(Rule, Severity)]
