@@ -46,7 +46,7 @@ fn collect_line_ignores(
   for (token, start, _) in lexed.tokens {
     if token is @tokens.COMMENT(comment) &&
       line_ignore(comment.content[:], start.lnum) is Some(ignore_) {
-      ignores.add(ignore_)
+      ignores.insert(ignore_)
     }
   }
   if ignores.is_empty() {

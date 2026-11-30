@@ -42,7 +42,7 @@ fn CheckMetadata::collect(
           fail("Invalid \{key} in Moon check metadata")
         }
         for path, _ in files {
-          source_paths.add(path)
+          source_paths.insert(path)
         }
       }
       for key in ["check-command", "wbtest-check-command", "test-check-command"] {
@@ -50,7 +50,7 @@ fn CheckMetadata::collect(
           Some(Array(args)) =>
             for arg in args {
               if arg is String(path) && source_paths.contains(path) {
-                paths.add(path)
+                paths.insert(path)
               }
             }
           Some(Null) => ()

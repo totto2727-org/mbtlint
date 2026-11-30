@@ -128,11 +128,7 @@ fn read_cache_entry(file : String) -> CacheEntry? {
   let text = @utf8.decode(bytes) catch { _ => return None }
   guard text.split_once("\n") is Some((checksum, payload)) else { return None }
   guard checksum == cache_digest(@utf8.encode(payload))[:] else { return None }
-  let json = @json.parse(
-    payload,
-    max_nesting_depth=16,
-    reject_duplicate_keys=true,
-  ) catch {
+  let json = @json.parse(payload, reject_duplicate_keys=true) catch {
     _ => return None
   }
   let entry : CacheEntry = @json.from_json(json) catch { _ => return None }

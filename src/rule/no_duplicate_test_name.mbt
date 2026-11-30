@@ -8,7 +8,7 @@ pub fn no_duplicate_test_name() -> @core.Rule {
         if seen.contains(name) {
           (ctx.report)(loc, "Duplicate test name: \{name}")
         } else {
-          seen.add(name)
+          seen.insert(name)
         }
       }
     })

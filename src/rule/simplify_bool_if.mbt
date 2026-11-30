@@ -8,7 +8,7 @@ pub fn simplify_bool_if() -> @core.Rule {
         return
       }
       if otherwise is If(loc=child, ..) {
-        else_if_starts.add(child.start.cnum)
+        else_if_starts.insert(child.start.cnum)
       }
       if simplification_bool(cond) is None &&
         simplification_bool(ifso) is Some(yes) &&

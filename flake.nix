@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1";
     moonbit-overlay = {
-      url = "github:moonbit-community/moonbit-overlay/85573a36872d7fa6f8753ea0da7bdbe056d6301f";
+      url = "github:moonbit-community/moonbit-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -26,7 +26,7 @@
             inherit system;
             overlays = [ moonbit-overlay.overlays.default ];
           };
-          moonbit = pkgs.moonbit-bin."v0.10.22+124d61d05+738607b";
+          moonbit = pkgs.moonbit-bin.latest;
         in
         {
           default = pkgs.mkShell {

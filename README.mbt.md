@@ -26,8 +26,8 @@ The script does not change Markdown files.
 
 ## Prerequisites
 
-- **MoonBit**: The example is verified with Moon `0.1.20261119`.
-- **Nix**: Optional. Run `nix develop` in this repository to use its pinned toolchain.
+- **MoonBit**: The example is verified with Moon `0.1.20261126`.
+- **Nix**: Optional. Run `nix develop` to use the toolchain from the overlay in `flake.lock`.
 
 ## Setup
 
@@ -94,7 +94,7 @@ No directive can suppress parser errors, and wildcards, ranges, and file-wide ig
 `@core.engine(config~)` returns an Admiral `CliApp`.
 Set `discover=@moon.check_sources` to use Moon's source selection when there are no path arguments.
 Call `app.run()` to use the process arguments.
-The [example script](lint.mbtx) prints diagnostics and exits with `0` for clean or warning-only input, `1` for lint errors, and `2` for invalid invocations or I/O errors.
+The [example script](lint.mbtx) prints diagnostics. It succeeds if there are no errors. Lint errors, invalid invocations, and I/O errors cause it to fail.
 
 Use `config.lint(path~, source~)` for diagnostics without filesystem access.
 Use `config.fix(path~, source~)` to get revised source, the edit count, and remaining diagnostics without writing to disk.
