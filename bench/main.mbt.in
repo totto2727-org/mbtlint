@@ -112,7 +112,7 @@ async fn main {
       [_, "core", cohort, rounds, .. paths] =>
         run_core(cohort, @string.parse_int(rounds[:], radix=10), paths)
       [_, "tool", .. options] => {
-        let app = @core.engine(@preset.recommended(), emit=emit_finding)
+        let app = @core.engine(config=@preset.recommended(), emit=emit_finding)
         try app.run(argv=Some(options.to_owned())) catch {
           @core.LintFailed(_) => ()
           err => raise err

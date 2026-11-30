@@ -10,7 +10,7 @@ import {
 ---
 
 async fn main {
-  let app = @core.engine(@preset.recommended(), discover=@moon.check_sources)
+  let app = @core.engine(config=@preset.recommended(), discover=@moon.check_sources)
   try app.run() catch {
     @core.LintFailed(_) => @sys.exit(1)
     other => { @debug.debug(other); @sys.exit(2) }

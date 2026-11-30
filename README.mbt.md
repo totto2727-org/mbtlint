@@ -91,7 +91,7 @@ No directive can suppress parser errors, and wildcards, ranges, and file-wide ig
 
 ### Run the linter
 
-`@core.engine(config)` returns an Admiral `CliApp`.
+`@core.engine(config~)` returns an Admiral `CliApp`.
 Set `discover=@moon.check_sources` to use Moon's source selection when there are no path arguments.
 Call `app.run()` to use the process arguments.
 The [example script](lint.mbtx) prints diagnostics and exits with `0` for clean or warning-only input, `1` for lint errors, and `2` for invalid invocations or I/O errors.

@@ -63,8 +63,8 @@ async fn build_side(project : String, build : String) -> String {
   for pkg in packages {
     copy_tree("\{project}/\{prefix}\{pkg}", "\{build}/\{prefix}\{pkg}")
   }
-  copy_file("bench/moon.pkg.in", "\{bench}/moon.pkg")
-  copy_file("bench/main.mbt.in", "\{bench}/main.mbt")
+  copy_file("\{project}/bench/moon.pkg.in", "\{bench}/moon.pkg")
+  copy_file("\{project}/bench/main.mbt.in", "\{bench}/main.mbt")
   let cache = "\{project}/.mooncakes"
   if @fs.exists(cache) {
     copy_tree(cache, "\{build}/.mooncakes")

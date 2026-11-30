@@ -28,7 +28,8 @@ See [historical MoonBit style][style].
 
 Constructor: `@rule.prefer_labelled_parameters()`.
 
-Label every caller-supplied parameter when a function takes four or more.
+Functions with at most three caller-supplied parameters can use positional parameters.
+Functions with four or more must label every caller-supplied parameter.
 For a method, keep the receiver positional and exclude it from the count.
 Both required and optional labels count toward the threshold.
 

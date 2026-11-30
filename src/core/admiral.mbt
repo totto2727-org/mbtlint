@@ -8,9 +8,8 @@ pub(all) suberror LintFailed {
 /// Return an Admiral app, not a new command-line runner.
 /// `discover` supplies the project files when no paths are given.
 /// Override the default user cache directory with `cache_dir`.
-// mbtlint-ignore-next-line prefer-labelled-parameters -- Keep the existing positional Config argument.
 pub fn engine(
-  config : Config,
+  config~ : Config,
   emit~ : (Diagnostic) -> Unit = d => println(d),
   cache_dir? : String,
   discover? : async () -> Array[String],

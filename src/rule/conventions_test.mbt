@@ -45,8 +45,10 @@ test "prefer-labelled-parameters - counts caller arguments and skips foreign or 
     #|fn Widget::Widget(original : Widget, a : Int, b : Int, c : Int) -> Widget { original }
     #|extern "C" fn native(a : Int, b : Int, c : Int, d : Int) = "native"
     #|impl Factory for Widget with fn create(a, b, c, d) { a }
+    #|fn with_option(a : Int, b : Int, c : Int, d? : Int) -> Unit {}
+    #|fn short_labelled(a~ : Int, b~ : Int, c? : Int) -> Unit {}
   assert_convention_lines(@rule.prefer_labelled_parameters(), source, [
-    1, 5, 7, 8,
+    1, 5, 7, 8, 11,
   ])
 }
 

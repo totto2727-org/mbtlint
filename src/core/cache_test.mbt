@@ -54,7 +54,7 @@ async fn run_cache_cli(
   args : Array[String],
 ) -> (Array[@core.Diagnostic], Int32) {
   let diagnostics = []
-  let app = @core.engine(config, cache_dir~, emit=d => diagnostics.push(d))
+  let app = @core.engine(config~, cache_dir~, emit=d => diagnostics.push(d))
   let errors = try {
     app.run(argv=Some(args))
     0
