@@ -54,6 +54,8 @@ Keep the `moon` adapter independent of the core engine.
 Do not add a root package that re-exports these packages.
 Keep `core` lint and fix operations in memory without filesystem or process access.
 Put argument handling and optional cache I/O at the Admiral boundary inside `core`.
+Call `app.run()` directly in lint scripts and examples.
+Do not catch errors from `app.run()` or set an exit code in the script.
 When changing edits or cache behavior, preserve the invariants documented in [the README](README.mbt.md#run-the-linter) and [the cache guide](docs/cache.md).
 Use the isolated script fixture for local registry resolution rather than publishing the package or changing the normal registry entry for `mbtlint`.
 

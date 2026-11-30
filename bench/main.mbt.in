@@ -103,30 +103,17 @@ fn run_core(
 ///|
 async fn main {
   let args = @env.args()
-  try {
-    match args[:] {
-      [_, "list"] =>
-        for rule in builtin_rules() {
-          println(rule.id)
-        }
-      [_, "core", cohort, rounds, .. paths] =>
-        run_core(cohort, @string.parse_int(rounds[:], radix=10), paths)
-      [_, "tool", .. options] => {
-        let app = @core.engine(config=@preset.recommended(), emit=emit_finding)
-        try app.run(argv=Some(options.to_owned())) catch {
-          @core.LintFailed(_) => ()
-          err => raise err
-        }
+  match args[:] {
+    [_, "list"] =>
+      for rule in builtin_rules() {
+        println(rule.id)
       }
-      _ =>
-        fail(
-          "Expected list, core COHORT ROUNDS FILES..., or tool FLAGS FILES...",
-        )
+    [_, "core", cohort, rounds, .. paths] =>
+      run_core(cohort, @string.parse_int(rounds[:], radix=10), paths)
+    [_, "tool", .. options] => {
+      let app = @core.engine(config=@preset.recommended(), emit=emit_finding)
+      app.run(argv=Some(options.to_owned()))
     }
-  } catch {
-    error => {
-      @debug.debug(error)
-      @sys.exit(1)
-    }
+    _ => fail("Expected list, core COHORT ROUNDS FILES..., or tool FLAGS FILES...")
   }
 }

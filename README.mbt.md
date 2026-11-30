@@ -93,8 +93,9 @@ No directive can suppress parser errors, and wildcards, ranges, and file-wide ig
 
 `@core.engine(config~)` returns an Admiral `CliApp`.
 Set `discover=@moon.check_sources` to use Moon's source selection when there are no path arguments.
-Call `app.run()` to use the process arguments.
-The [example script](lint.mbtx) prints diagnostics. It succeeds if there are no errors. Lint errors, invalid invocations, and I/O errors cause it to fail.
+Call `app.run()` directly to use the process arguments.
+Do not catch errors from `app.run()` or set an exit code in the script.
+The [example script](lint.mbtx) prints diagnostics and lets Moon report a command failure.
 
 Use `config.lint(path~, source~)` for diagnostics without filesystem access.
 Use `config.fix(path~, source~)` to get revised source, the edit count, and remaining diagnostics without writing to disk.

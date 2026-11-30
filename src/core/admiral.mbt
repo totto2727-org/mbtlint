@@ -1,5 +1,5 @@
 ///|
-/// The host decides how lint failures map to a process exit code.
+/// A lint run found the given number of errors.
 pub(all) suberror LintFailed {
   LintFailed(Int32)
 }

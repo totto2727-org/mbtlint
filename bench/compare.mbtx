@@ -141,11 +141,11 @@ async fn list_rules(exe : String, results : String, side : String) -> Bytes {
 
 ///|
 fn timing_fields(stderr : String) -> String raise {
-  guard stderr.split("\n").to_array() is [real, user, sys, ""] &&
+  guard stderr.split("\n").to_array() is [.., real, user, sys, ""] &&
     real.has_prefix("real ") &&
     user.has_prefix("user ") &&
     sys.has_prefix("sys ") else {
-    fail("Expected only POSIX time output on stderr:\n\{stderr}")
+    fail("Expected POSIX time results at the end of stderr:\n\{stderr}")
   }
   "\{real[5:]}\t\{user[5:]}\t\{sys[4:]}"
 }
@@ -168,10 +168,12 @@ async fn measure(
     extra_env=c_locale(),
     stdout=@process.redirect_to_file(path),
   )
-  guard status == 0 else {
-    fail("\{cohort} trial \{trial} (\{side}) exited \{status}:\n\{err.text()}")
+  let stderr = err.text()
+  guard status == 0 ||
+    (cohort == "tool" && stderr.contains("totto2727/mbtlint/core.LintFailed")) else {
+    fail("\{cohort} trial \{trial} (\{side}) exited \{status}:\n\{stderr}")
   }
-  let fields = timing_fields(err.text())
+  let fields = timing_fields(stderr)
   samples.write("\{cohort}\t\{trial}\t\{side}\t\{fields}\n")
   @fs.read_file(path).binary()
 }

@@ -27,7 +27,8 @@ The inputs are the baseline's `.mbt` files in the three packages, `lint.mbtx`, a
 `core` cohorts read the sources once per sample and then call `Config::lint` repeatedly, including parsing on every pass.
 They include parse-only, declaration-only, the all-rule preset, and each of the 31 built-in rules in isolation.
 `tool` launches the actual Admiral app with the all-rule preset and `--no-cache`, including argument handling, file reads, UTF-8 decoding, lint, and diagnostic rendering.
-The benchmark treats lint findings as expected but fails on other process errors.
+The app runs directly and does not catch lint failures.
+The benchmark checks the app's exit status and diagnostics from the parent process.
 `TOOL_COPIES` repeats the list of paths in one invocation, so it measures uncached linting on a warm filesystem rather than cold storage.
 
 The script alternates baseline and candidate processes and writes wall, user and system seconds from the system `time -p` command to `samples.tsv`.
