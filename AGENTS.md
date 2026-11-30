@@ -5,10 +5,10 @@
 | Path | Purpose |
 | --- | --- |
 | `moon.mod` | Module metadata |
-| `core/` | Config, listener and rule types, parser traversal, fixes, cache, and the Admiral adapter |
-| `moon/` | Source selection for the local packages that `moon check` checks |
-| `rule/` | Built-in rule constructors, one file per rule ID |
-| `preset/` | The single built-in preset, which enables every built-in rule |
+| `src/core/` | Config, listener and rule types, parser traversal, fixes, cache, and the Admiral adapter |
+| `src/moon/` | Source selection for the local packages that `moon check` checks |
+| `src/rule/` | Built-in rule constructors, one file per rule ID |
+| `src/preset/` | The single built-in preset, which enables every built-in rule |
 | `lint.mbtx` | Example consumer configuration and standalone entry point, not an installed executable |
 | `<package>/*_test.mbt`, `test/` | Library tests, standalone script fixture, and cache measurements |
 | `README.mbt.md`, `docs/` | Consumer documentation and rule reference |
@@ -29,7 +29,7 @@ Keep `README.md` as a relative symlink to `README.mbt.md`.
 | `moon build` | Build the library |
 | `moon test` | Run the parser-backed library tests |
 | `moon run --target native test/test_script.mbtx` | Exercise `moon run lint.mbtx` through an isolated registry fixture |
-| `moon info` | Regenerate the tracked package interfaces after public API changes |
+| `moon info` | Inspect generated package interfaces without committing them |
 | `moon package --list` | Review which files the package contains without publishing |
 
 ### Try an unreleased checkout

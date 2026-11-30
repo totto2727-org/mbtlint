@@ -16,6 +16,8 @@ preferred_target = "wasm"
 
 supported_targets = "wasm+js+native"
 
+source = "src"
+
 import {
   "moonbitlang/async@0.22.9",
   "moonbitlang/parser@0.4.9",

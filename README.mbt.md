@@ -45,10 +45,10 @@ To try an unreleased checkout, follow the [local script instructions](./AGENTS.m
 
 | Package | What it provides |
 | --- | --- |
-| [`totto2727/mbtlint/core`](core/) | Configuration, diagnostics, rule authoring, and the Admiral adapter |
-| [`totto2727/mbtlint/moon`](moon/) | Project source selection for `moon check` |
-| [`totto2727/mbtlint/rule`](rule/) | One constructor per built-in rule, such as `@rule.no_mut()` |
-| [`totto2727/mbtlint/preset`](preset/) | The single built-in preset, `@preset.recommended()`, with every rule enabled |
+| [`totto2727/mbtlint/core`](src/core/) | Configuration, diagnostics, rule authoring, and the Admiral adapter |
+| [`totto2727/mbtlint/moon`](src/moon/) | Project source selection for `moon check` |
+| [`totto2727/mbtlint/rule`](src/rule/) | One constructor per built-in rule, such as `@rule.no_mut()` |
+| [`totto2727/mbtlint/preset`](src/preset/) | The single built-in preset, `@preset.recommended()`, with every rule enabled |
 
 ### Configure rules
 

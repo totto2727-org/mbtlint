@@ -319,14 +319,15 @@ async fn copy_benchmark_sources(fixture : Fixture) -> (Array[String], Int64) {
   let files = []
   let total = for pkg in ["core", "preset", "rule"]; bytes = 0L {
     @fs.mkdir("\{fixture.project}/\{pkg}")
-    let names = @fs.readdir(pkg, include_hidden=false)
+    let names = @fs.readdir("src/\{pkg}", include_hidden=false)
     names.sort_by(String::lexical_compare)
     let subtotal = for name in names; bytes = bytes {
-      let source = "\{pkg}/\{name}"
+      let relative = "\{pkg}/\{name}"
+      let source = "src/\{relative}"
       if name.has_suffix(".mbt") && @fs.kind(source) == Regular {
         let content = @fs.read_file(source).binary()
-        @fs.write_file("\{fixture.project}/\{source}", content)
-        files.push(source)
+        @fs.write_file("\{fixture.project}/\{relative}", content)
+        files.push(relative)
         continue bytes + content.length().to_int64()
       }
     } nobreak {

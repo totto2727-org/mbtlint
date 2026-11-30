@@ -1,6 +1,7 @@
 _build/
 .moon/
 .mooncakes/
+pkg.generated.mbti
 .direnv/
 .omo/
 trace.json

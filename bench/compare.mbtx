@@ -51,20 +51,26 @@ async fn copy_tree(from : String, to : String) -> Unit {
   }
 }
 
+async fn source_prefix(project : String) -> String {
+  if @fs.exists("\{project}/src/core/moon.pkg") { "src/" } else { "" }
+}
+
 async fn build_side(project : String, build : String) -> String {
-  @fs.mkdir("\{build}/bench", recursive=true)
+  let prefix = source_prefix(project)
+  let bench = "\{build}/\{prefix}bench"
+  @fs.mkdir(bench, recursive=true)
   copy_file("\{project}/moon.mod", "\{build}/moon.mod")
   for pkg in packages {
-    copy_tree("\{project}/\{pkg}", "\{build}/\{pkg}")
+    copy_tree("\{project}/\{prefix}\{pkg}", "\{build}/\{prefix}\{pkg}")
   }
-  copy_file("bench/moon.pkg.in", "\{build}/bench/moon.pkg")
-  copy_file("bench/main.mbt.in", "\{build}/bench/main.mbt")
+  copy_file("bench/moon.pkg.in", "\{bench}/moon.pkg")
+  copy_file("bench/main.mbt.in", "\{bench}/main.mbt")
   let cache = "\{project}/.mooncakes"
   if @fs.exists(cache) {
     copy_tree(cache, "\{build}/.mooncakes")
   }
   let (status, out, err) = @process.collect_output(
-    "moon", ["build", "--target", "native", "--release", "bench"],
+    "moon", ["build", "--target", "native", "--release", "\{prefix}bench"],
     cwd=build,
   )
   @stdio.stderr.write(out)
@@ -75,9 +81,10 @@ async fn build_side(project : String, build : String) -> String {
 
 async fn stage_inputs(baseline : String, results : String) -> Array[String] {
   let inputs = []
+  let prefix = source_prefix(baseline)
   for pkg in packages {
     @fs.mkdir("\{results}/source/\{pkg}", recursive=true)
-    let source = "\{baseline}/\{pkg}"
+    let source = "\{baseline}/\{prefix}\{pkg}"
     let names = @fs.readdir(source, include_hidden=false)
     names.sort_by(String::lexical_compare)
     for name in names {
