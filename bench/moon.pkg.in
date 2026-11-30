@@ -1,0 +1,15 @@
+supported_targets = "wasm+js+native"
+
+import {
+  "moonbitlang/async",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs",
+  "totto2727/mbtlint/core",
+  "totto2727/mbtlint/rule",
+  "totto2727/mbtlint/preset",
+}
+
+options(
+  "is-main": true,
+)

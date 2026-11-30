@@ -1,10 +1,11 @@
 _build/
 .moon/
 .mooncakes/
+pkg.generated.mbti
 .direnv/
 .omo/
-src/**/pkg.generated.mbti
 trace.json
 .DS_Store
-result
+/result
 /tmp/
+__pycache__/
