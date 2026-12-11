@@ -1,0 +1,507 @@
+---
+import {
+  "moonbitlang/async@0.22.9",
+  "moonbitlang/async@0.22.9/fs",
+  "moonbitlang/async@0.22.9/io",
+  "moonbitlang/async@0.22.9/process",
+  "moonbitlang/core/bench",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/test",
+  "moonbitlang/x@0.5.7/crypto",
+}
+---
+
+///|
+#derive(FromJson)
+struct ModuleSource {
+  kind : String
+}
+
+///|
+#derive(FromJson)
+struct ResolvedModule {
+  name : String
+  version : String
+  source : ModuleSource
+}
+
+///|
+#derive(FromJson)
+struct Dependency {
+  name : String
+  from : Int32
+  to : Int32
+}
+
+///|
+#derive(FromJson)
+struct DependencyTree {
+  root : Int32
+  modules : Array[ResolvedModule]
+  edges : Array[Dependency]
+}
+
+///|
+async fn checked_moon(args : Array[String]) -> String {
+  let (status, out, err) = @process.collect_output("moon", args)
+  guard status == 0 else {
+    fail(
+      "moon \{args.join(" ")} exited \{status}:\n\{out.text()}\n\{err.text()}",
+    )
+  }
+  out.text()
+}
+
+///|
+async fn stage_entry(
+  registry~ : String,
+  module_~ : ResolvedModule,
+  archive~ : &@io.Data,
+  index~ : &@io.Data,
+) -> Unit {
+  let name = module_.name
+  guard name.split("/").to_array() is [owner, _] else {
+    fail("Invalid Moon module name: \{name}")
+  }
+  let cache = "\{registry}/cache/\{name}"
+  @fs.mkdir(cache, recursive=true, allow_exist=true)
+  @fs.mkdir("\{registry}/index/user/\{owner}", recursive=true, allow_exist=true)
+  @fs.write_file("\{cache}/\{module_.version}.zip", archive)
+  @fs.write_file("\{registry}/index/user/\{name}.index", index)
+}
+
+///|
+async fn stage_registry(home : String) -> Unit {
+  let upstream = match @env.get_env_var("MOON_HOME") {
+    None | Some("") => {
+      guard @env.get_env_var("HOME") is Some(path) else {
+        fail("HOME is unset")
+      }
+      "\{path}/.moon"
+    }
+    Some(path) => path
+  }
+  let target = "\{home}/package"
+  ignore(checked_moon(["package", "--target-dir", target]))
+  let tree : DependencyTree = @json.from_json(
+    @json.parse(checked_moon(["tree", "--json"])),
+  )
+  let registry = "\{home}/registry"
+  for module_ in tree.modules {
+    if module_.source.kind == "registry" {
+      let name = module_.name
+      stage_entry(
+        registry~,
+        module_~,
+        archive=@fs.read_file(
+          "\{upstream}/registry/cache/\{name}/\{module_.version}.zip",
+        ),
+        index=@fs.read_file("\{upstream}/registry/index/user/\{name}.index"),
+      )
+    }
+  }
+  let root = tree.modules[tree.root]
+  let archive_name = root.name.replace_all(old="/", new="-")
+  let archive = @fs.read_file(
+    "\{target}/publish/\{archive_name}-\{root.version}.zip",
+  )
+  let checksum = @crypto.bytes_to_hex_string(@crypto.sha256(archive.binary()))
+  let deps : Map[String, Json] = Map([])
+  for edge in tree.edges {
+    if edge.from == tree.root {
+      deps[edge.name] = Json::string(tree.modules[edge.to].version)
+    }
+  }
+  let index : Json = {
+    "name": root.name,
+    "version": root.version,
+    "checksum": checksum,
+    "yanked": false,
+    "deps": Json::object(deps),
+  }
+  stage_entry(registry~, module_=root, archive~, index="\{index.stringify()}\n")
+  @fs.rmdir(target, recursive=true)
+}
+
+///|
+struct Fixture {
+  home : String
+  project : String
+  cache_home : String
+}
+
+///|
+async fn Fixture::new(home : String) -> Fixture {
+  let project = "\{home}/project"
+  @fs.mkdir(project)
+  @fs.write_file("\{project}/lint.mbtx", @fs.read_file("lint.mbtx"))
+  { home, project, cache_home: "\{project}/cache", }
+}
+
+///|
+async fn Fixture::run(
+  self : Fixture,
+  args : Array[String],
+  cache_home~ : String,
+) -> (Int32, &@io.Data, &@io.Data) {
+  @process.collect_output(
+    "moon",
+    if args.is_empty() {
+      ["run", "lint.mbtx"]
+    } else {
+      ["run", "lint.mbtx", "--", ..args]
+    },
+    cwd=self.project,
+    extra_env={ "MOON_HOME": self.home, "XDG_CACHE_HOME": cache_home },
+  )
+}
+
+///|
+async fn Fixture::lint(
+  self : Fixture,
+  args : Array[String],
+  expect_success~ : Bool = true,
+) -> String {
+  let (status, out, err) = self.run(args, cache_home=self.cache_home)
+  let stdout = out.text()
+  if (status == 0) != expect_success {
+    let argv = args.join(", ")
+    fail(
+      "lint args [\{argv}] exited \{status}, expected success: \{expect_success}\nstdout:\n\{stdout}\nstderr:\n\{err.text()}",
+    )
+  }
+  stdout
+}
+
+///|
+async fn admiral_interface(fixture : Fixture) -> Unit {
+  let help = fixture.lint(["--help"])
+  assert_true(help.contains("--fix"))
+  assert_true(help.contains("--no-cache"))
+  ignore(fixture.lint(["missing.mbt"], expect_success=false))
+  ignore(fixture.lint([], expect_success=false))
+}
+
+///|
+async fn preset_reports_all_builtin_rules(fixture : Fixture) -> Unit {
+  let name = "all-rules.mbt"
+  @fs.write_file(
+    "\{fixture.project}/\{name}",
+    @fs.read_file("bench/fixture.mbt.txt"),
+  )
+  let findings = fixture.lint(["--no-cache", name], expect_success=false)
+  let ids = Set([])
+  for line in findings.split("\n") {
+    if line.split_once(" [") is Some((_, rest)) &&
+      rest.split_once("] ") is Some((id, _)) {
+      ids.insert(id.to_owned())
+    }
+  }
+  @test.assert_eq(ids.length(), 31)
+}
+
+///|
+async fn cache_timestamps(cache : String) -> Map[String, (Int64, Int32)] {
+  let timestamps = Map([])
+  for name in @fs.readdir(cache) {
+    let path = "\{cache}/\{name}"
+    if @fs.kind(path) == Regular {
+      timestamps[name] = @fs.mtime(path)
+    }
+  }
+  timestamps
+}
+
+///|
+async fn cache_findings_and_changed_source(fixture : Fixture) -> Unit {
+  let name = "source with spaces.mbt"
+  let source = "\{fixture.project}/\{name}"
+  let cache = "\{fixture.cache_home}/mbtlint"
+  @fs.write_file(
+    source, "fn demo() { let mut value = 1; check(value=value) }\n",
+  )
+  let uncached = fixture.lint(["--no-cache", name], expect_success=false)
+  assert_false(@fs.exists(cache))
+  let cold = fixture.lint([name], expect_success=false)
+  @test.assert_eq(cold, uncached)
+  assert_true(cold.contains("error [no-mut]"))
+  assert_true(cold.contains("warning [prefer-label-pun]"))
+  let slots = cache_timestamps(cache)
+  assert_false(slots.is_empty())
+  @test.assert_eq(fixture.lint([name], expect_success=false), cold)
+  @test.assert_eq(cache_timestamps(cache), slots)
+  @fs.write_file(source, "fn demo(value : Int) { check(value=value) }\n")
+  let changed = fixture.lint([name])
+  assert_false(changed.contains("no-mut"))
+  assert_true(changed.contains("warning [prefer-label-pun]"))
+}
+
+///|
+async fn fix_preserves_unicode_and_line_endings(fixture : Fixture) -> Unit {
+  let path = "\{fixture.project}/fix.mbtx"
+  let original = b"\xEF\xBB\xBF---\r\n// \xF0\x9F\x8C\x99\r\n---\r\nfn f(x : Int) { check(x=x) }\r\n"
+  let fixed = b"\xEF\xBB\xBF---\r\n// \xF0\x9F\x8C\x99\r\n---\r\nfn f(x : Int) { check(x~) }\r\n"
+  @fs.write_file(path, original)
+  assert_true(fixture.lint(["fix.mbtx"]).contains("warning [prefer-label-pun]"))
+  @test.assert_eq(@fs.read_file(path).binary(), original)
+  @test.assert_eq(fixture.lint(["--fix", "fix.mbtx"]), "")
+  @test.assert_eq(@fs.read_file(path).binary(), fixed)
+  @test.assert_eq(fixture.lint(["--fix", "fix.mbtx"]), "")
+  @test.assert_eq(@fs.read_file(path).binary(), fixed)
+}
+
+///|
+async fn formatted_line_ignores_keep_documentation_and_skip_fixes(
+  fixture : Fixture,
+) -> Unit {
+  let name = "line-ignore.mbtx"
+  let path = "\{fixture.project}/\{name}"
+  let directive = "// mbtlint-ignore-next-line prefer-labelled-parameters -- Keep the legacy API."
+  let declaration =
+    $|///|
+    $|/// Computes the score for legacy callers.
+    $|\{directive}
+    $|pub fn score(first_parameter : Int32, second_parameter : Int32, third_parameter : Int32, fourth_parameter : Int32) -> Int32 {
+    $|  first_parameter + second_parameter + third_parameter + fourth_parameter
+    $|}
+  @fs.write_file(path, declaration)
+  ignore(checked_moon(["fmt", path]))
+  let formatted = @fs.read_file(path).text()
+  assert_true(formatted.contains("\{directive}\npub fn score(\n"))
+  @test.assert_eq(fixture.lint([name]), "")
+  let calls =
+    #|///|
+    #|fn f(x : Int32) {
+    #|  check(x=x) // mbtlint-ignore-line prefer-label-pun -- Keep explicit forwarding.
+    #|  check(x=x)
+    #|}
+  let source = "\{formatted}\n\{calls}\n"
+  @fs.write_file(path, source)
+  let cold = fixture.lint([name])
+  @test.assert_eq(
+    cold
+    .split("\n")
+    .filter(line => line.contains("warning [prefer-label-pun]"))
+    .count(),
+    1,
+  )
+  @test.assert_eq(fixture.lint([name]), cold)
+  @test.assert_eq(fixture.lint(["--fix", name]), "")
+  let fixed = @fs.read_file(path).text()
+  @test.assert_eq(
+    fixed,
+    source.replace(old="  check(x=x)\n", new="  check(x~)\n"),
+  )
+  assert_true(fixed.contains("check(x=x) // mbtlint-ignore-line"))
+  @fs.write_file(path, fixed.replace(old="\{directive}\n", new=""))
+  let unsuppressed = fixture.lint([name], expect_success=false)
+  assert_true(unsuppressed.contains("error [prefer-labelled-parameters]"))
+  assert_false(unsuppressed.contains("[require-public-docs]"))
+}
+
+///|
+async fn malformed_inputs_are_never_rewritten(fixture : Fixture) -> Unit {
+  let path = "\{fixture.project}/invalid.mbt"
+  for content in [b"fn f() {", b"//\xFF\nlet x = 1"] {
+    @fs.write_file(path, content)
+    ignore(fixture.lint(["--fix", "invalid.mbt"], expect_success=false))
+    @test.assert_eq(@fs.read_file(path).binary(), content)
+  }
+}
+
+///|
+async fn project_targets_follow_moon_check(fixture : Fixture) -> Unit {
+  let root = fixture.project
+  @fs.write_file("\{root}/moon.work", "members = [\"./one\", \"./two\"]\n")
+  for name in ["one", "two", "unlisted"] {
+    let target = if name == "two" { "native" } else { "wasm" }
+    @fs.mkdir("\{root}/\{name}")
+    @fs.write_file(
+      "\{root}/\{name}/moon.mod",
+      "name = \"test/\{name}\"\npreferred_target = \"\{target}\"\n",
+    )
+    @fs.write_file(
+      "\{root}/\{name}/moon.pkg",
+      "options(targets: { \"excluded.mbt\": [\"js\"] })\n",
+    )
+  }
+  let violation = "fn bad() -> Unit { panic() }\n"
+  for
+    path in [
+      "one/source file.mbt", "one/spec_test.mbt", "one/spec_wbtest.mbt", "two/member.mbt",
+      "one/excluded.mbt", "unlisted/extra.mbt", "outside.mbtx",
+    ] {
+    @fs.write_file("\{root}/\{path}", violation)
+  }
+  @fs.mkdir("\{root}/one/no-package")
+  @fs.write_file("\{root}/one/no-package/stray.mbt", violation)
+  @fs.write_file(
+    "\{root}/one/examples.mbt.md",
+    "# Examples\n\n```mbt nocheck\n\{violation}```\n\n~~~moonbit check\n\{violation}~~~\n",
+  )
+  @fs.write_file(
+    "\{root}/two/simple.mbtp",
+    "pub fn proof_id(x : Int) -> Int { x }\n",
+  )
+  @fs.write_file(
+    "\{root}/two/predicates.mbtp",
+    "predicate positive(x : Int) { x > 0 }\n",
+  )
+  let findings = fixture.lint([], expect_success=false)
+  for
+    path in [
+      "one/source file.mbt", "one/spec_test.mbt", "one/spec_wbtest.mbt", "two/member.mbt",
+    ] {
+    assert_true(findings.contains("\{path}:1:"))
+  }
+  assert_true(findings.contains("one/examples.mbt.md:8:"))
+  assert_true(
+    findings.contains("two/simple.mbtp:1:8: error [require-public-docs]"),
+  )
+  assert_true(
+    findings.contains(
+      "warning [parse] Cannot lint proof syntax with this parser",
+    ),
+  )
+  for
+    ignored in [
+      "examples.mbt.md:4:", "excluded.mbt:", "extra.mbt:", "outside.mbtx:", "stray.mbt:",
+    ] {
+    assert_false(findings.contains(ignored))
+  }
+  @test.assert_eq(findings.split("[no-panic]").to_array().length(), 6)
+}
+
+///|
+async fn accept(fixture : Fixture) -> Unit {
+  admiral_interface(fixture)
+  preset_reports_all_builtin_rules(fixture)
+  cache_findings_and_changed_source(fixture)
+  fix_preserves_unicode_and_line_endings(fixture)
+  formatted_line_ignores_keep_documentation_and_skip_fixes(fixture)
+  malformed_inputs_are_never_rewritten(fixture)
+  project_targets_follow_moon_check(fixture)
+  println("7 CLI acceptance cases passed")
+}
+
+///|
+async fn copy_benchmark_sources(fixture : Fixture) -> (Array[String], Int64) {
+  let files = []
+  let total = for pkg in ["core", "preset", "rule"]; bytes = 0L {
+    @fs.mkdir("\{fixture.project}/\{pkg}")
+    let names = @fs.readdir("src/\{pkg}", include_hidden=false)
+    names.sort_by(String::lexical_compare)
+    let subtotal = for name in names; bytes = bytes {
+      let relative = "\{pkg}/\{name}"
+      let source = "src/\{relative}"
+      if name.has_suffix(".mbt") && @fs.kind(source) == Regular {
+        let content = @fs.read_file(source).binary()
+        @fs.write_file("\{fixture.project}/\{relative}", content)
+        files.push(relative)
+        continue bytes + content.length().to_int64()
+      }
+    } nobreak {
+      bytes
+    }
+    continue subtotal
+  } nobreak {
+    bytes
+  }
+  let sample = "benchmark-fixture.mbt"
+  let content = @fs.read_file("bench/fixture.mbt.txt").binary()
+  @fs.write_file("\{fixture.project}/\{sample}", content)
+  files.push(sample)
+  (files, total + content.length().to_int64())
+}
+
+///|
+async fn measure(
+  fixture : Fixture,
+  args : Array[String],
+  cache_home~ : String,
+) -> (Double, Bytes) {
+  let start = @bench.monotonic_clock_start()
+  let (status, out, err) = fixture.run(args, cache_home~)
+  let elapsed = @bench.monotonic_clock_end(start) / 1000.0
+  guard status != 0 && out.text().contains("[no-mut]") else {
+    fail(
+      "Expected no-mut lint errors, got exit \{status}:\n\{err.text()}\n\{out.text()}",
+    )
+  }
+  (elapsed, out.binary())
+}
+
+///|
+fn one_decimal(value : Double) -> String {
+  let tenths = (value * 10.0).round().to_int()
+  "\{tenths / 10}.\{tenths % 10}"
+}
+
+///|
+async fn measure_cache(fixture : Fixture) -> Unit {
+  let (files, size) = copy_benchmark_sources(fixture)
+  let args = [["--no-cache", ..files], files, files]
+  let modes = ["uncached", "cold", "warm"]
+  let samples = Array::makei(modes.length(), _ => [])
+  let populated = "\{fixture.project}/warm-cache"
+  let (_, reference) = measure(fixture, files, cache_home=populated)
+  let entries = "\{populated}/mbtlint"
+  let before = cache_timestamps(entries)
+  @test.assert_eq(before.length(), files.length())
+  let reps = 9
+  for round in 0..<reps {
+    for offset in 0..<modes.length() {
+      let mode = (round + offset) % modes.length()
+      let name = modes[mode]
+      let cache = if name == "warm" {
+        populated
+      } else {
+        "\{fixture.project}/\{name}-\{round}"
+      }
+      let (elapsed, output) = measure(fixture, args[mode], cache_home=cache)
+      guard output == reference else { fail("\{name} changed the diagnostics") }
+      if name == "uncached" && @fs.exists(cache) {
+        fail("--no-cache wrote a cache")
+      }
+      samples[mode].push(elapsed)
+    }
+  }
+  @test.assert_eq(cache_timestamps(entries), before)
+  let lines = reference.iter().filter(byte => byte == b'\n').count()
+  println(
+    "\{files.length()} files, \{size} bytes, \{lines} diagnostic lines, \{reps} samples per mode",
+  )
+  for i, name in modes {
+    let elapsed = samples[i]
+    elapsed.sort()
+    let median = one_decimal(elapsed[reps / 2])
+    let min = one_decimal(elapsed[0])
+    let max = one_decimal(elapsed[reps - 1])
+    println("\{name}: median \{median} ms (range \{min}..\{max})")
+  }
+}
+
+///|
+async fn main {
+  match @env.args()[:] {
+    [_, "prepare-home"] => {
+      let home = @fs.tmpdir(prefix="mbtlint-script-home")
+      errdefer @fs.rmdir(home, recursive=true)
+      stage_registry(home)
+      println(home)
+    }
+    [_] | [_, "measure-cache"] as args => {
+      let home = @fs.tmpdir(prefix="mbtlint-script-home")
+      defer @fs.rmdir(home, recursive=true)
+      stage_registry(home)
+      let fixture = Fixture::new(home)
+      if args.length() == 1 {
+        accept(fixture)
+      } else {
+        measure_cache(fixture)
+      }
+    }
+    _ => fail("Expected no arguments, prepare-home, or measure-cache")
+  }
+}

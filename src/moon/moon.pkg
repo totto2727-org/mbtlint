@@ -1,0 +1,8 @@
+supported_targets = "wasm+native"
+
+import {
+  "moonbitlang/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/x/fs",
+}
