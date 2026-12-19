@@ -4,6 +4,7 @@ Admiral apps returned by `@core.engine(config~)` cache diagnostics on disk by de
 Run `moon run lint.mbtx -- --no-cache file.mbt` to lint without reading or writing the cache.
 `--fix` always bypasses the cache.
 Calls to `Config::lint` and `Config::fix` do not use the disk cache.
+The formal contract for cache activation, hit conditions, corruption tolerance, and size limits is specified in [specs/lint-cache.fsl](../specs/lint-cache.fsl).
 
 The default directory uses the first absolute path configured through `XDG_CACHE_HOME`, `LOCALAPPDATA`, or `HOME`.
 The resulting directories are `$XDG_CACHE_HOME/mbtlint`, `$LOCALAPPDATA/mbtlint`, and `$HOME/.cache/mbtlint`, respectively.

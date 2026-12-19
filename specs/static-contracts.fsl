@@ -1,0 +1,126 @@
+fsl 5
+
+// Syntactic static-contract rules for mbtlint
+// (src/rule/contract_syntax.mbt, catch_hides_failure.mbt, safe_name_is_safe.mbt, pure_name_is_pure.mbt).
+spec StaticContracts {
+  enum FuncNameClass {
+    Ordinary, SafeName, ExemptCatchName, PureName
+  }
+
+  enum ReturnTypeClass {
+    PlainLiteralTarget, OtherOrFailureType
+  }
+
+  enum CallQualification {
+    None, BareUnshadowed, BareShadowed, QualifiedCore
+  }
+
+  enum EffectPattern {
+    NoViolation,
+    WildcardLiteralFallback,
+    CoreAbortOrPanic,
+    CorePrintln,
+    ParamFieldWrite,
+    ShadowedParamFieldWrite
+  }
+
+  state {
+    nameClass: FuncNameClass, returnClass: ReturnTypeClass, directBody: Bool,
+    callQual: CallQualification, pattern: EffectPattern,
+    evaluated: Bool, catchReported: Bool, safeReported: Bool, pureReported: Bool,
+    fixOffered: Bool
+  }
+
+  init {
+    nameClass = Ordinary returnClass = PlainLiteralTarget directBody = true
+    callQual = None pattern = NoViolation
+    evaluated = false catchReported = false safeReported = false pureReported = false
+    fixOffered = false
+  }
+
+  def isCoreCall(q: CallQualification) =
+    q == BareUnshadowed or q == QualifiedCore
+
+  def shouldReportCatch(n: FuncNameClass, r: ReturnTypeClass, direct: Bool, p: EffectPattern) =
+    direct
+    and n != SafeName
+    and n != ExemptCatchName
+    and r == PlainLiteralTarget
+    and p == WildcardLiteralFallback
+
+  def shouldReportSafe(n: FuncNameClass, direct: Bool, q: CallQualification, p: EffectPattern) =
+    direct
+    and n == SafeName
+    and p == CoreAbortOrPanic
+    and isCoreCall(q)
+
+  def shouldReportPure(n: FuncNameClass, direct: Bool, q: CallQualification, p: EffectPattern) =
+    direct
+    and n == PureName
+    and((p == CorePrintln and isCoreCall(q)) or p == ParamFieldWrite)
+
+  @requirement("REQ-CONTRACT-001", "Select top-level function signature classification")
+  action classifyFunction(n: FuncNameClass, r: ReturnTypeClass) {
+    nameClass = n returnClass = r
+    evaluated = false catchReported = false safeReported = false pureReported = false
+    fixOffered = false
+  }
+
+  @requirement("REQ-CONTRACT-002", "Evaluate a candidate expression in direct or nested body scope")
+  action inspectExpr(direct: Bool, q: CallQualification, p: EffectPattern) {
+    directBody = direct callQual = q pattern = p
+    evaluated = true
+    catchReported = shouldReportCatch(nameClass, returnClass, direct, p)
+    safeReported = shouldReportSafe(nameClass, direct, q, p)
+    pureReported = shouldReportPure(nameClass, direct, q, p)
+    fixOffered = false
+  }
+
+  @requirement("INV-CONTRACT-001", "None of the three static-contract rules offers an automatic fix")
+  invariant NoAutofixOffered {
+    not fixOffered
+  }
+
+  @requirement("INV-CONTRACT-002", "Expressions inside nested closures or local function declarations are never reported")
+  invariant NestedBodiesIgnored {
+    evaluated and not directBody =>
+    not catchReported and not safeReported and not pureReported
+  }
+
+  @requirement("INV-CONTRACT-003", "catch-hides-failure skips safe/try/maybe/_or_* names and non-plain return types")
+  invariant CatchRuleExemptions {
+    evaluated and(nameClass == SafeName or nameClass == ExemptCatchName or returnClass != PlainLiteralTarget) =>
+    not catchReported
+  }
+
+  @requirement("INV-CONTRACT-004", "Bare calls shadowed by file declarations, imports, parameters, or local binders are skipped")
+  invariant ShadowedBareCallsSkipped {
+    evaluated and callQual == BareShadowed =>
+    not safeReported and(pattern == CorePrintln => not pureReported)
+  }
+
+  @requirement("INV-CONTRACT-005", "Parameter field writes shadowed by a local rebinding are skipped")
+  invariant ShadowedParamWriteSkipped {
+    evaluated and pattern == ShadowedParamFieldWrite => not pureReported
+  }
+
+  @requirement("REQ-CONTRACT-003", "Unguarded wildcard catch returning a literal in a plain-returning function is reported")
+  reachable CatchHidesFailureReported {
+    evaluated and catchReported
+  }
+
+  @requirement("REQ-CONTRACT-004", "Direct core abort or panic in a safe-named function is reported")
+  reachable SafeNameViolationReported {
+    evaluated and safeReported
+  }
+
+  @requirement("REQ-CONTRACT-005", "Direct println or unshadowed parameter field write in a pure-named function is reported")
+  reachable PureNameViolationReported {
+    evaluated and pureReported
+  }
+
+  @requirement("REQ-CONTRACT-006", "Qualified @builtin or @prelude call is still reported even in a safe or pure function")
+  reachable QualifiedCoreCallReported {
+    evaluated and callQual == QualifiedCore and(safeReported or pureReported)
+  }
+}

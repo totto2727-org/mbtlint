@@ -1,0 +1,108 @@
+fsl 5
+
+// Disk cache activation, lookup, corruption tolerance, and write-budget rules
+// for mbtlint's Admiral boundary (src/core/cache.mbt, src/core/admiral.mbt).
+spec LintCache {
+  enum Mode {
+    Lint, Fix, NoCache
+  }
+
+  enum CacheDir {
+    Resolved, EmptyOrUnavailable
+  }
+
+  enum StoredEntry {
+    Missing, Corrupt, Stale, ValidMatch
+  }
+
+  enum Outcome {
+    Idle, CacheHit, RecomputedAndStored, RecomputedSkippedStore, RecomputedBypassed
+  }
+
+  state {
+    mode: Mode, cacheDir: CacheDir, allRulesVersioned: Bool,
+    entry: StoredEntry, payloadWithinLimit: Bool,
+    outcome: Outcome, callbacksRan: Bool, cacheWritten: Bool, lintSucceeded: Bool
+  }
+
+  init {
+    mode = Lint cacheDir = Resolved allRulesVersioned = true
+    entry = Missing payloadWithinLimit = true
+    outcome = Idle callbacksRan = false cacheWritten = false lintSucceeded = true
+  }
+
+  def cacheEnabled(m: Mode, d: CacheDir, versioned: Bool) =
+    m == Lint and d == Resolved and versioned
+
+  @requirement("REQ-CACHE-001", "Configure invocation flags, cache directory availability, and rule revision coverage")
+  action configure(m: Mode, d: CacheDir, versioned: Bool) {
+    mode = m cacheDir = d allRulesVersioned = versioned
+    outcome = Idle callbacksRan = false cacheWritten = false lintSucceeded = true
+  }
+
+  @requirement("REQ-CACHE-002", "Evaluate a file against the stored cache entry and write-size budget")
+  action runFile(e: StoredEntry, withinLimit: Bool) {
+    let active = cacheEnabled(mode, cacheDir, allRulesVersioned)
+    let hit = active and e == ValidMatch
+    let canStore = active and not hit and withinLimit
+    entry = e payloadWithinLimit = withinLimit
+    outcome =
+    if not active then RecomputedBypassed
+    else if hit then CacheHit
+    else if canStore then RecomputedAndStored
+    else RecomputedSkippedStore
+    callbacksRan = not hit
+    cacheWritten = canStore
+    lintSucceeded = true
+  }
+
+  @requirement("INV-CACHE-001", "Fix mode, --no-cache, unversioned rules, and unavailable cache directories never hit or write the cache")
+  invariant BypassNeverUsesCache {
+    outcome != Idle and not cacheEnabled(mode, cacheDir, allRulesVersioned) =>
+    outcome == RecomputedBypassed and callbacksRan and not cacheWritten
+  }
+
+  @requirement("INV-CACHE-002", "A cache hit requires an active cache and a valid matching entry, skips rule callbacks, and does not rewrite the entry")
+  invariant CacheHitSkipsCallbacksAndWrite {
+    outcome == CacheHit =>
+    cacheEnabled(mode, cacheDir, allRulesVersioned)
+    and entry == ValidMatch
+    and not callbacksRan
+    and not cacheWritten
+  }
+
+  @requirement("INV-CACHE-003", "Missing, unreadable, oversized, corrupt, or stale cache entries never prevent linting")
+  invariant CorruptEntryNeverBlocksLint {
+    outcome != Idle => lintSucceeded
+  }
+
+  @requirement("INV-CACHE-004", "Cache entries exceeding the 1 MiB budget are never written")
+  invariant OversizedPayloadNotStored {
+    outcome != Idle and not payloadWithinLimit => not cacheWritten
+  }
+
+  @requirement("REQ-CACHE-003", "Valid matching entry produces a warm cache hit")
+  reachable WarmCacheHit {
+    outcome == CacheHit and not callbacksRan and not cacheWritten
+  }
+
+  @requirement("REQ-CACHE-004", "Corrupt or unreadable cache entry falls back to recomputation and refreshes the cache")
+  reachable CorruptEntryRecovers {
+    entry == Corrupt and outcome == RecomputedAndStored and callbacksRan and lintSucceeded
+  }
+
+  @requirement("REQ-CACHE-005", "Unversioned custom rule disables disk cache reuse")
+  reachable UnversionedRuleBypasses {
+    not allRulesVersioned and outcome == RecomputedBypassed and not cacheWritten
+  }
+
+  @requirement("REQ-CACHE-006", "Fix mode always bypasses cache reads and writes")
+  reachable FixModeBypasses {
+    mode == Fix and outcome == RecomputedBypassed and not cacheWritten
+  }
+
+  @requirement("REQ-CACHE-007", "Oversized diagnostics payload recomputes without writing to disk")
+  reachable OversizedSkipsStore {
+    not payloadWithinLimit and outcome == RecomputedSkippedStore and not cacheWritten
+  }
+}

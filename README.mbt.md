@@ -39,7 +39,7 @@ moon add totto2727/mbtlint
 
 A standalone `.mbtx` script instead uses versioned imports in its header, such as `"totto2727/mbtlint@0.1.0/preset"`.
 Moon resolves these imports through Mooncakes, not through a neighboring `moon.work`.
-To try an unreleased checkout, follow the [local script instructions](./AGENTS.md#try-an-unreleased-checkout).
+To try an unreleased checkout, follow the [local script instructions](./AGENTS.md#development-commands).
 
 ## API
 
