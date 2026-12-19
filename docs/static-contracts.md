@@ -3,6 +3,7 @@
 `@preset.recommended()` enables all three rules at error severity.
 None offers an automatic fix.
 Use `with_rule` with a rule constructor to change its severity.
+The formal syntactic matching and shadowing contract is specified in [specs/static-contracts.fsl](../specs/static-contracts.fsl).
 
 | Rule ID | Constructor | What it reports |
 | --- | --- | --- |
